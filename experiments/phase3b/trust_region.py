@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Phase 3B trust-region optimizer: supplied gradient + futility certificate + bounded recovery.
+"""Trust-region optimizer: supplied gradient + futility certificate + bounded recovery.
 
-The subproblem solver and the epoch-tagged curvature memory are IMPORTED UNCHANGED from Phase 3A,
-so the optimizer core is provably identical and the arms are comparable.
+The subproblem solver and the epoch-tagged curvature memory are IMPORTED UNCHANGED from the gated
+optimizer in `phase3a`, so the optimizer core is provably identical and the arms are comparable.
 
-Separation of responsibility (the classifier and the state machine are NOT
-folded into optimizer conditionals):
+Responsibilities are kept apart, so that neither the classifier nor the state machine is folded
+into an optimizer conditional where it could not be read or tested on its own:
 
     futility.classify      pure classifier: probe record -> verdict.        No state, no I/O.
     recovery.RecoveryState mode, purchase budget, dwell, hysteresis, cap.   No numerics.
@@ -13,11 +13,11 @@ folded into optimizer conditionals):
     ledger.CostLedger      every cost category counted at its call site.    No inference.
     this module            numerics and sequencing only.
 
-THE RADIUS. There is no radius bound and none is claimed. Delta is updated by the standard
-CGT BTR rule, byte-identical to Phase 3A. The single deviation is F1, the FUTILITY FLOOR: on an
-iteration where the certificate fires, Delta is left UNCHANGED, because contracting it would be
-provably futile and is precisely how Phase 3A reached Delta = 1e-12. The trust signal never touches
-Delta in any other way, and never touches rho, eta_1, eta_2, gamma_1 or gamma_2 at all.
+THE RADIUS. There is no radius bound here and none is claimed. Delta is updated by the standard
+CGT BTR rule, byte-identical to the gated optimizer. The single deviation is F1, the FUTILITY
+FLOOR: on an iteration where the certificate fires, Delta is left UNCHANGED, because contracting it
+would be provably futile and is how the gated design drove Delta to 1e-12. The trust signal never
+touches Delta in any other way, and never touches rho, eta_1, eta_2, gamma_1 or gamma_2 at all.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class IterationRecord:
     dd_independent: Optional[float] = None
     probe_usable: Optional[bool] = None
     reason_code: Optional[str] = None
-    r_hat_gdir: Optional[float] = None       # `diag` arm only
+    r_hat_gdir: Optional[float] = None       # `diag` arm only: the raw-gradient-direction probe
 
 
 @dataclass
@@ -89,6 +89,18 @@ class TRResult:
     history: list = field(default_factory=list)
 
 
+def _default_assess(rec: dict, cfg: TRConfig):
+    """Classify a probe locally. The default, and bitwise unchanged.
+
+    `assess` is an injected dependency so that a caller can substitute an assessment read straight
+    off a served component's response, making the component rather than a duplicate local test the
+    thing that causes an arbitration. Injecting it rather than rewriting this function is what
+    leaves the default path untouched and therefore comparable.
+    """
+    return classify(float(rec["dd_supplied"]), float(rec["dd_independent"]), cfg,
+                    probe_verdict=rec.get("verdict"))
+
+
 def trust_region_minimize(
     objective,                 # ObjectiveClient  (apply only)
     gradient,                  # GradientClient   (the component under test)
@@ -101,6 +113,7 @@ def trust_region_minimize(
     quasi_newton: bool,
     arm: str,                  # off | p3b | diag
     cfg: TRConfig = TR,
+    assess=None,               # (record, cfg) -> FutilityVerdict; None = classify locally
 ) -> TRResult:
     if arm not in ("off", "p3b", "diag"):
         raise ValueError(f"arm {arm!r} is not handled here (p3a runs the Phase 3A code directly)")
@@ -157,8 +170,7 @@ def trust_region_minimize(
         if probes and sn > 0.0:
             p = s / sn
             rec = verifier.check(m, p, float(g @ p), J)
-            verdict = classify(float(rec["dd_supplied"]), float(rec["dd_independent"]), cfg,
-                               probe_verdict=rec.get("verdict"))
+            verdict = (assess or _default_assess)(rec, cfg)
             state.observe_probe(verdict.readmissible)
             probe_fields = dict(
                 r_hat=verdict.r_hat, dd_supplied=verdict.dd_supplied,
@@ -167,8 +179,7 @@ def trust_region_minimize(
             if arm == "diag" and gn > 0.0:
                 pg = -g / gn
                 rg = verifier.check(m, pg, float(g @ pg), J)
-                vg = classify(float(rg["dd_supplied"]), float(rg["dd_independent"]), cfg,
-                              probe_verdict=rg.get("verdict"))
+                vg = (assess or _default_assess)(rg, cfg)
                 probe_fields["r_hat_gdir"] = vg.r_hat
 
             if not verdict.usable and verdict.reason_code == RC_DD_NONNEG:
