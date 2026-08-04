@@ -22,7 +22,13 @@ import equinox as eqx
 import jax.numpy as jnp
 from pydantic import BaseModel
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# The kernel lives one level up in the repository and at /app in the built image (staged there by
+# build_config.package_data). Resolve whichever exists -- it is the same file either way, so this
+# changes where the module is found and never what it computes.
+for _root in (Path(__file__).resolve().parent.parent, Path("/app")):
+    if (_root / "kernel" / "pde.py").is_file():
+        sys.path.insert(0, str(_root))
+        break
 from kernel.pde import D_DIM, DATA, LAM, _observe   # noqa: E402
 
 from tesseract_core.runtime import Array, Differentiable, Float64   # noqa: E402
