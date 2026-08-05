@@ -68,7 +68,7 @@ FAIL_MAX = 1.3
 PLATEAU_RATIO = math.sqrt(2.0)   # pre-asymptotic: local order < 0.5
 FLOOR_FACTOR = 8.0
 COST_CAP = 12
-EPS64 = np.finfo(np.float64).eps
+EPS64 = float(np.finfo(np.float64).eps)
 P1, P2 = 8931, 8932
 
 
@@ -101,7 +101,7 @@ def sweep(J, g_vec, m, p, label):
     if applies > COST_CAP:
         raise RuntimeError(f"{label}: {applies} applies exceeds the frozen cap {COST_CAP}")
 
-    usable = [Rs[j] > floors[j] for j in range(len(Rs))]
+    usable = [bool(Rs[j] > floors[j]) for j in range(len(Rs))]
     if False in usable:                     # contiguity: truncate at first unusable rung
         first_bad = usable.index(False)
         for j in range(first_bad, len(usable)):
@@ -291,8 +291,16 @@ def main() -> int:
         "commit": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                  capture_output=True, text=True).stdout.strip(),
         "numpy": np.__version__, "python": sys.version.split()[0]}
+    def _np(o):
+        if isinstance(o, np.bool_):
+            return bool(o)
+        if isinstance(o, np.floating):
+            return float(o)
+        if isinstance(o, np.integer):
+            return int(o)
+        raise TypeError(str(type(o)))
     (RESULTS / "taylor_remainder.json").write_text(
-        json.dumps(out, indent=1) + "\n")
+        json.dumps(out, indent=1, default=_np) + "\n")
     print("subject::direction            verdict        fitted   usable  applies")
     for k, v in out.items():
         if "::" in k and isinstance(v, dict) and "verdict" in v:
