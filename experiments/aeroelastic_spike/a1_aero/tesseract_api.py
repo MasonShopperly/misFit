@@ -17,8 +17,15 @@ import sys
 from pathlib import Path
 
 import equinox as eqx
+import jax
 import jax.numpy as jnp
 from pydantic import BaseModel
+
+# BEFORE any array is built. Without it this component serves float32 while declaring Float64, and
+# the failure is quiet: the partitioned fixed point stalls at ~1e-7 instead of converging, and the
+# coupled gradient agrees with the monolithic one to 4e-04 rather than to machine precision. Both
+# look like "close enough" until the residual is plotted against iteration count.
+jax.config.update("jax_enable_x64", True)
 
 for _root in (Path(__file__).resolve().parent.parent, Path("/app")):
     if (_root / "aero_struct.py").is_file():
