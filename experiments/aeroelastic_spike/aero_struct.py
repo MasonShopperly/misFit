@@ -223,6 +223,34 @@ def divergence_q(w: Wing, s_ctrl):
     return 1.0 / jnp.max(real)
 
 
+def trim_alpha(w: Wing, t_ctrl, s_ctrl, v, cl_target, solver):
+    """Root incidence that puts the wing on its target lift. Exact, not iterated.
+
+    CL is affine in alpha: the coupled system is linear in the total incidence and CL is linear in
+    the resulting loading, so two solves at alpha = 0 and 1 determine the line exactly. Trimming
+    rather than penalising lift removes a hand-chosen weight from the objective, and it is what an
+    aerostructural design loop actually does -- the aircraft is flown at its weight, not at a
+    convenient angle. It also sharpens the comparison: the rigid model trims to a DIFFERENT alpha
+    than the flexible aircraft needs, which is a real consequence of the approximation rather than
+    an artifact of scoring.
+    """
+    _, _, cl0, _ = solver(w, t_ctrl, s_ctrl, 0.0, v)
+    _, _, cl1, _ = solver(w, t_ctrl, s_ctrl, 1.0, v)
+    return (cl_target - cl0) / (cl1 - cl0)
+
+
+def solve_trimmed(w: Wing, t_ctrl, s_ctrl, v, cl_target, solver):
+    """The trimmed state, and the incidence it took to get there."""
+    a = trim_alpha(w, t_ctrl, s_ctrl, v, cl_target, solver)
+    theta, a_n, cl, cdi = solver(w, t_ctrl, s_ctrl, a, v)
+    return theta, a_n, cl, cdi, a
+
+
+def sectional_cl(w: Wing, a_n, v):
+    """Section lift coefficient at the aero stations -- the quantity a stall margin is set on."""
+    return sectional_lift(w, a_n, v) / (0.5 * RHO * v ** 2 * w.c)
+
+
 def mass_proxy(w: Wing, s_ctrl):
     """Torsion-box mass at fixed section geometry is linear in GJ: nondimensional integral of GJ."""
     gj = gj_profile(w, s_ctrl)
