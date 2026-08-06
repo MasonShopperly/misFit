@@ -22,6 +22,7 @@ from aero_struct import A0, RHO, Wing                                     # noqa
 
 FAILURES: list[str] = []
 RECT_DELTA: list[tuple[float, float]] = []
+ELLIPTIC: dict = {}
 
 
 def check(name: str, got: float, want: float, tol: float, unit: str = "") -> None:
@@ -61,6 +62,15 @@ def main() -> int:
     alpha = np.deg2rad(4.0)
     cl, cdi = _elliptic_solve(w, alpha)
     cl_want = A0 * alpha / (1.0 + A0 / (jnp.pi * w.ar))
+    # Captured HERE, not read from `cl`/`cdi` at the end of main(). Those names are rebound twice
+    # further down -- by the velocity sweep and by the mesh-convergence loop -- so the JSON was
+    # recording a mesh-convergence coefficient against the elliptic reference and reporting a 69 %
+    # "error" for a check that passes at 1.4e-16. Measurement code that
+    # silently records a different quantity than it names is what this capture prevents.
+    ELLIPTIC["cl"] = float(cl)
+    ELLIPTIC["cl_rel"] = abs(float(cl) - float(cl_want)) / float(cl_want)
+    ELLIPTIC["cdi_rel"] = (abs(float(cdi) - float(cl ** 2 / (jnp.pi * w.ar)))
+                           / float(cl ** 2 / (jnp.pi * w.ar)))
     check("elliptic CL = a0 alpha / (1 + a0/(pi AR))", float(cl), float(cl_want), 1e-10)
     check("elliptic CDi = CL^2/(pi AR)", float(cdi), float(cl ** 2 / (jnp.pi * w.ar)), 1e-10)
 
@@ -175,9 +185,8 @@ def main() -> int:
 
     import json
     (Path(__file__).resolve().parent / "validation.json").write_text(json.dumps({
-        "elliptic_cl": float(cl), "elliptic_cl_rel": abs(float(cl) - float(cl_want)) / float(cl_want),
-        "elliptic_cdi_rel": abs(float(cdi) - float(cl ** 2 / (jnp.pi * w.ar)))
-                            / float(cl ** 2 / (jnp.pi * w.ar)),
+        "elliptic_cl": ELLIPTIC["cl"], "elliptic_cl_rel": ELLIPTIC["cl_rel"],
+        "elliptic_cdi_rel": ELLIPTIC["cdi_rel"],
         "rect_delta": {str(ar): d for ar, d in RECT_DELTA},
         "divergence_strip_rel": abs(q_num - float(q_strip)) / float(q_strip),
         "divergence_llt_over_strip": q_llt / float(q_strip),

@@ -40,8 +40,8 @@ incidence converges. Neither component has a route that avoids the other.
 | check | target | result |
 |---|---|---|
 | elliptic wing lift slope | `C_L = a₀α/(1 + a₀/πAR)` | 1.4e-16 relative |
-| elliptic wing induced drag | `C_Di = C_L²/(πAR)` | exact |
-| cantilever torsion, tip rotation | `θ = t₀L²/(2GJ)` | 1.3e-14 relative |
+| elliptic wing induced drag | `C_Di = C_L²/(πAR)` | 0.0 relative in float64 |
+| cantilever torsion, tip rotation | `θ = t₀L²/(2GJ)` | 1.3e-14 relative (console; not persisted) |
 | **strip-theory divergence** | `q_D = π²GJ/(4a₀ec²L²)` | **1.1e-06 relative** |
 | **Glauert's rectangular δ at AR 8** | 0.0676, published | **0.0676, nothing fitted** |
 | lifting line vs strip theory | should raise `q_D` | 1.291×, correct direction |
@@ -68,6 +68,10 @@ The aerodynamic component is a complete, correct solver with its own derivative 
 for a gradient it returns the exact derivative **of the rigid-wing objective**. The only thing wrong
 with it is that the aircraft is not rigid, and no endpoint on that component can say so.
 
+Run **in process**, against callables rather than URLs: the coupled objective is not itself a
+served Tesseract, so the four-way comparison is made locally. The **crossed-rigid** row is the one
+that also ran over HTTP, inside the served vertical, where it returned the same FAIL at order 1.00.
+
 | pair | verdict | worst fitted Taylor order |
 |---|---|---|
 | coupled objective + coupled gradient | **PASS** at every point | 1.96 |
@@ -84,8 +88,9 @@ The real coupled aircraft scores it **1.0851: 16.2 % worse**, carrying **19.9 % 
 at the same trimmed lift and the same structure. Both arms end at the stiffness bound with an
 identical mass proxy, so the comparison isolates the aerodynamic consequence alone.
 
-Along the straight path between the two designs the aerodynamic-only gradient points uphill at every
-sampled point, with a worst cosine of **−0.997** against the coupled gradient. The slope ratio
+Along the straight path between the two designs the aerodynamic-only gradient fails the descent
+test at every one of 41 sampled points — "uphill" here means the measured-to-claimed slope ratio
+falls below the same η₁ = 0.01 the diagnostic uses, not merely below zero — with a worst cosine of **−0.997** against the coupled gradient. The slope ratio
 reaches −24.4 at the left endpoint, where that gradient sits at its own optimum and the ratio is
 ill-conditioned.
 
@@ -111,7 +116,7 @@ L-BFGS-B with box bounds, every objective and gradient crossing the service boun
 | built-in tip washout | **5.7°** |
 | divergence margin | q/q_D = 0.747 |
 | structural mass proxy | 0.4966, at the lower stiffness bound |
-| wall time | 74.7 s |
+| wall time | 79.4 s |
 
 | service | `apply` | `vector_jacobian_product` |
 |---|---|---|
