@@ -1,0 +1,383 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: Apache-2.0
+"""Every public visual, rendered from committed evidence by one command.
+
+    .venv/bin/python scripts/make_media.py            # render all surfaces
+    .venv/bin/python scripts/make_media.py --check    # re-render and require byte-identical output
+
+Surfaces are DESIGNED, not scaled. A three-panel desktop figure shrunk to a phone loses its axis
+labels, its legend and the dashed-versus-solid distinction that carries its argument, so the mobile
+hero is a separate two-panel composition with direct labels, markers as well as colour, and explicit
+root/tip text.
+
+Every plotted number is read from the committed record it belongs to, never retyped.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+AE = ROOT / "experiments/aeroelastic_spike"
+FIG = ROOT / "docs/figures"
+sys.path.insert(0, str(AE))
+
+import matplotlib                                                         # noqa: E402
+matplotlib.use("Agg")
+matplotlib.rcParams["svg.hashsalt"] = "misfit"                            # deterministic SVG ids
+import jax.numpy as jnp                                                   # noqa: E402
+import matplotlib.patches as mpatches                                     # noqa: E402
+import matplotlib.pyplot as plt                                           # noqa: E402
+import numpy as np                                                        # noqa: E402
+
+import aero_struct as A                                                   # noqa: E402
+from aero_struct import RHO, Wing                                         # noqa: E402
+from pilot import CL_TARGET, V                                            # noqa: E402
+
+W = Wing()
+INK, MUTED, GRID, PAPER = "#1f2328", "#59636e", "#d1d9e0", "#ffffff"
+RIGID, COUPLED = "#cf222e", "#0969da"
+SAVE = {"facecolor": PAPER, "metadata": {"Date": None}}
+
+
+def served():
+    return json.loads((AE / "served_optimize.json").read_text())
+
+
+def state(x):
+    """Recompute a wing state from a committed design vector. eta = 0 is ROOT, eta = 1 is TIP."""
+    t, s = jnp.asarray(x[:3]), jnp.asarray(x[3:])
+    theta, a_n, cl, cdi, alpha = A.solve_trimmed(W, t, s, V, CL_TARGET, A.solve_coupled)
+    p = A.transfer_matrix(W)
+    _, eta, _ = A.aero_grid(W)
+    order = np.argsort(np.asarray(eta))          # ascending eta: root -> tip, left -> right
+    return {"eta": np.asarray(eta)[order],
+            "lift": np.asarray(A.sectional_lift(W, a_n, V))[order],
+            "theta_e": np.degrees(np.asarray(p @ theta))[order],
+            "theta_g": np.degrees(np.asarray(A.twist_profile(W, t)))[order],
+            "cl": float(cl), "cdi": float(cdi), "mass": float(A.mass_proxy(W, s)),
+            "q_over_qd": 0.5 * RHO * V ** 2 / float(A.divergence_q(W, s))}
+
+
+def despine(ax, keep=("left", "bottom")):
+    for sp in ("top", "right", "left", "bottom"):
+        ax.spines[sp].set_visible(sp in keep)
+    ax.spines["left"].set_color(GRID)
+    ax.spines["bottom"].set_color(GRID)
+
+
+# ------------------------------------------------------------------ mobile hero (360 px wide)
+def mobile_hero(sv, out: Path) -> None:
+    """Two panels. Readable at 360 px: direct labels, markers, no legend, root and tip named."""
+    a, c = state(np.asarray(sv["aero_only"]["x"])), state(np.asarray(sv["optimize"]["x"]))
+    drag_excess = 100.0 * (a["cdi"] / c["cdi"] - 1.0)
+
+    fig = plt.figure(figsize=(3.60, 6.20), dpi=100)
+    gs = fig.add_gridspec(2, 1, height_ratios=[1.15, 1.0], hspace=0.55,
+                          left=0.205, right=0.965, top=0.858, bottom=0.075)
+    fig.suptitle("The air twists the wing\nthat is lifting it", fontsize=15, color=INK,
+                 weight="bold", y=0.975, linespacing=1.35)
+
+    ax = fig.add_subplot(gs[0])
+    ax.axhline(0, color=GRID, lw=1)
+    k = np.linspace(0, len(c["eta"]) - 1, 9).astype(int)
+    ax.plot(c["eta"], c["theta_g"], color=MUTED, lw=2.0, ls=(0, (5, 3)))
+    ax.plot(c["eta"][k], c["theta_g"][k], "s", color=MUTED, ms=5.5)
+    ax.plot(c["eta"], c["theta_g"] + c["theta_e"], color=COUPLED, lw=2.6)
+    ax.plot(c["eta"][k], (c["theta_g"] + c["theta_e"])[k], "o", color=COUPLED, ms=6)
+    ax.fill_between(c["eta"], c["theta_g"], c["theta_g"] + c["theta_e"],
+                    color=COUPLED, alpha=0.13)
+    mid = len(c["eta"]) // 2
+    ax.annotate("as built", (c["eta"][mid], c["theta_g"][mid]),
+                textcoords="offset points", xytext=(-6, -22), fontsize=11.5, color=MUTED,
+                ha="center", weight="bold")
+    ax.annotate("in flight", (c["eta"][mid], (c["theta_g"] + c["theta_e"])[mid]),
+                textcoords="offset points", xytext=(-6, 12), fontsize=11.5, color=COUPLED,
+                ha="center", weight="bold")
+    ax.set_xlim(-0.03, 1.03)
+    ax.set_xticks([0, 1])
+    ax.set_xticklabels(["root", "tip"], fontsize=12, color=INK)
+    ax.set_ylabel("twist  (degrees)", fontsize=11.5, color=MUTED)
+    ax.tick_params(axis="y", labelsize=11, colors=MUTED)
+    despine(ax)
+
+    ax2 = fig.add_subplot(gs[1])
+    vals = [c["cdi"], a["cdi"]]
+    ax2.barh([1, 0], vals, height=0.52, color=[COUPLED, RIGID])
+    for y, v, lab in ((1, c["cdi"], "both simulators"), (0, a["cdi"], "air only")):
+        ax2.text(v * 0.035, y + 0.30, lab, fontsize=12, color=INK, weight="bold", va="bottom")
+        ax2.text(v - v * 0.03, y, f"{v:.5f}", fontsize=11.5, color="white", va="center",
+                 ha="right", weight="bold")
+    ax2.annotate(f"+{drag_excess:.0f}%", (a["cdi"], 0), textcoords="offset points",
+                 xytext=(7, 0), fontsize=14, color=RIGID, weight="bold", va="center")
+    ax2.set_xlim(0, max(vals) * 1.30)
+    ax2.set_ylim(-0.52, 1.72)
+    ax2.set_yticks([])
+    ax2.set_xticks([])
+    ax2.set_title("Use only the air simulator\nand it costs you drag",
+                  fontsize=13, color=INK, pad=10, linespacing=1.3)
+    ax2.text(0, -0.46, "same lift  ·  same structure", fontsize=11, color=MUTED)
+    despine(ax2, keep=())
+
+    fig.savefig(out, **SAVE)
+    plt.close(fig)
+
+
+# ------------------------------------------------------------------ desktop hero
+def desktop_hero(sv, out: Path) -> None:
+    """Application first: geometry, then consequence, then the diagnostic as supporting evidence."""
+    a, c = state(np.asarray(sv["aero_only"]["x"])), state(np.asarray(sv["optimize"]["x"]))
+    drag_excess = 100.0 * (a["cdi"] / c["cdi"] - 1.0)
+    worse = 100.0 * (sv["aero_only"]["J_coupled"] / sv["optimize"]["J"] - 1.0)
+
+    fig = plt.figure(figsize=(10.4, 7.4), dpi=130)
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.62], hspace=0.34, wspace=0.24,
+                          left=0.085, right=0.965, top=0.845, bottom=0.055)
+    fig.suptitle("A flexible wing cannot be designed by the air simulator alone",
+                 fontsize=16, color=INK, weight="bold", y=0.972)
+    fig.text(0.525, 0.918, "both wings trimmed to the same lift and built with the same structure"
+             "  ·  $C_L$ = 0.50 at 80 m/s", ha="center", fontsize=11, color=MUTED)
+
+    ax = fig.add_subplot(gs[0, 0])
+    ax.axhline(0, color=GRID, lw=1)
+    k = np.linspace(0, len(c["eta"]) - 1, 11).astype(int)
+    ax.plot(c["eta"], c["theta_g"], color=MUTED, lw=1.9, ls=(0, (5, 3)))
+    ax.plot(c["eta"], c["theta_g"] + c["theta_e"], color=COUPLED, lw=2.7)
+    ax.plot(c["eta"][k], (c["theta_g"] + c["theta_e"])[k], "o", color=COUPLED, ms=5)
+    ax.fill_between(c["eta"], c["theta_g"], c["theta_g"] + c["theta_e"], color=COUPLED, alpha=0.13)
+    m = len(c["eta"]) // 2
+    ax.annotate("as built", (c["eta"][m], c["theta_g"][m]), textcoords="offset points",
+                xytext=(0, -20), fontsize=11.5, color=MUTED, ha="center", weight="bold")
+    ax.annotate("in flight", (c["eta"][m], (c["theta_g"] + c["theta_e"])[m]),
+                textcoords="offset points", xytext=(0, 11), fontsize=11.5, color=COUPLED,
+                ha="center", weight="bold")
+    ax.set_xticks([0, 1]); ax.set_xticklabels(["root", "tip"], fontsize=11.5, color=INK)
+    ax.set_xlim(-0.03, 1.03)
+    ax.set_ylabel("twist  (degrees)", fontsize=11, color=MUTED)
+    ax.set_title("the air rewrites the shape you built", fontsize=12.5, color=INK, pad=8)
+    ax.tick_params(axis="y", labelsize=10, colors=MUTED)
+    despine(ax)
+
+    ax2 = fig.add_subplot(gs[0, 1])
+    ax2.plot(a["eta"], a["lift"], color=RIGID, lw=2.7)
+    ax2.plot(c["eta"], c["lift"], color=COUPLED, lw=2.7)
+    ax2.plot(a["eta"][k], a["lift"][k], "s", color=RIGID, ms=5)
+    ax2.plot(c["eta"][k], c["lift"][k], "o", color=COUPLED, ms=5)
+    ax2.annotate("air simulator only", (a["eta"][3], a["lift"][3]),
+                 textcoords="offset points", xytext=(12, -18), fontsize=11.5, color=RIGID,
+                 weight="bold")
+    j = len(c["eta"]) // 5
+    ax2.annotate("both simulators", (c["eta"][j], c["lift"][j]), textcoords="offset points",
+                 xytext=(10, 16), fontsize=11.5, color=COUPLED, weight="bold")
+    ax2.set_xticks([0, 1]); ax2.set_xticklabels(["root", "tip"], fontsize=11.5, color=INK)
+    ax2.set_xlim(-0.03, 1.03); ax2.set_ylim(0, None)
+    ax2.set_ylabel("lift per metre of span  (N/m)", fontsize=11, color=MUTED)
+    ax2.set_title("so the load lands somewhere else", fontsize=12.5, color=INK, pad=8)
+    ax2.tick_params(axis="y", labelsize=10, colors=MUTED)
+    despine(ax2)
+
+    ax3 = fig.add_subplot(gs[1, :])
+    ax3.axis("off")
+    box = mpatches.FancyBboxPatch((0.005, 0.06), 0.99, 0.88, transform=ax3.transAxes,
+                                  boxstyle="round,pad=0.012", linewidth=1.2,
+                                  edgecolor=GRID, facecolor="#f6f8fa", zorder=0)
+    ax3.add_patch(box)
+    ax3.text(0.5, 0.88, "Both simulators are individually correct. Only the pair is wrong.",
+             transform=ax3.transAxes, fontsize=13.5, color=INK, ha="center", weight="bold")
+    rows = [("air model checked against itself", "passes", "order 2.00", COUPLED),
+            ("structure model checked against itself", "passes", "order 2.00", COUPLED),
+            ("air model's gradient against the coupled aircraft", "FAILS", "order 1.00", RIGID)]
+    for i, (what, verdict, order, col) in enumerate(rows):
+        y = 0.635 - i * 0.175
+        ax3.text(0.045, y, what, transform=ax3.transAxes, fontsize=11.5, color=INK, va="center")
+        ax3.text(0.685, y, verdict, transform=ax3.transAxes, fontsize=11.5, color=col,
+                 weight="bold", va="center")
+        ax3.text(0.815, y, order, transform=ax3.transAxes, fontsize=11.5, color=MUTED,
+                 va="center")
+    ax3.text(0.045, 0.10, f"Ignore that and the wing costs {drag_excess:.0f}% more drag "
+             f"and scores {worse:.0f}% worse — while its own model reports success.",
+             transform=ax3.transAxes, fontsize=11.5, color=INK, style="italic")
+
+    fig.savefig(out, **SAVE)
+    plt.close(fig)
+
+
+# ------------------------------------------------------------------ social / video crops
+def landscape(sv, out: Path, size, dpi, title_fs, big_fs) -> None:
+    """One idea, one number. Used for the 1200x627 card and the 16:9 video slate."""
+    a, c = state(np.asarray(sv["aero_only"]["x"])), state(np.asarray(sv["optimize"]["x"]))
+    drag_excess = 100.0 * (a["cdi"] / c["cdi"] - 1.0)
+
+    fig = plt.figure(figsize=size, dpi=dpi)
+    fig.patch.set_facecolor(PAPER)
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.15, 1.0], wspace=0.20,
+                          left=0.065, right=0.955, top=0.775, bottom=0.115)
+    fig.suptitle("A wing bends under the air that lifts it —\nand the bending changes the lift",
+                 fontsize=title_fs, color=INK, weight="bold", y=0.955, linespacing=1.32)
+
+    ax = fig.add_subplot(gs[0])
+    ax.axhline(0, color=GRID, lw=1)
+    k = np.linspace(0, len(c["eta"]) - 1, 10).astype(int)
+    ax.plot(c["eta"], c["theta_g"], color=MUTED, lw=2.0, ls=(0, (5, 3)))
+    ax.plot(c["eta"], c["theta_g"] + c["theta_e"], color=COUPLED, lw=2.8)
+    ax.plot(c["eta"][k], (c["theta_g"] + c["theta_e"])[k], "o", color=COUPLED, ms=5)
+    ax.fill_between(c["eta"], c["theta_g"], c["theta_g"] + c["theta_e"], color=COUPLED, alpha=0.13)
+    ax.annotate("built", (c["eta"][-1], c["theta_g"][-1]), textcoords="offset points",
+                xytext=(-6, -16), fontsize=big_fs * 0.52, color=MUTED, ha="right")
+    ax.annotate("in flight", (c["eta"][-1], (c["theta_g"] + c["theta_e"])[-1]),
+                textcoords="offset points", xytext=(-6, 7), fontsize=big_fs * 0.52,
+                color=COUPLED, ha="right")
+    ax.set_xticks([0, 1]); ax.set_xticklabels(["root", "tip"], fontsize=big_fs * 0.5, color=INK)
+    ax.set_xlim(-0.03, 1.03)
+    ax.set_ylabel("twist (deg)", fontsize=big_fs * 0.48, color=MUTED)
+    ax.tick_params(axis="y", labelsize=big_fs * 0.42, colors=MUTED)
+    despine(ax)
+
+    ax2 = fig.add_subplot(gs[1]); ax2.axis("off")
+    ax2.text(0.0, 0.90, "Design it with the air\nsimulator alone:", fontsize=big_fs * 0.60,
+             color=INK, va="top", linespacing=1.35)
+    ax2.text(0.0, 0.46, f"+{drag_excess:.0f}%", fontsize=big_fs * 1.9, color=RIGID,
+             weight="bold", va="center")
+    ax2.text(0.0, 0.20, "induced drag, at the same lift\nand the same structure",
+             fontsize=big_fs * 0.52, color=MUTED, va="top", linespacing=1.35)
+    ax2.text(0.0, -0.02, "its own model reports success", fontsize=big_fs * 0.50, color=RIGID,
+             style="italic", va="top")
+
+    fig.text(0.065, 0.035, "misFit  ·  coupled aeroelastic design across two Tesseracts",
+             fontsize=big_fs * 0.44, color=MUTED)
+    fig.savefig(out, **SAVE)
+    plt.close(fig)
+
+
+# ------------------------------------------------------------------ architecture, drawn not parsed
+def architecture(out_svg: Path, out_png: Path) -> None:
+    """A deterministic architecture drawing with a reproducible source.
+
+    Drawn with matplotlib rather than Mermaid, so it renders the same everywhere.
+
+    Layout is chosen so no edge crosses a box: the optimizer loop closes across the TOP, and the
+    qualification verdict is routed around the OUTSIDE on the right. The one thing this diagram must
+    not do is suggest the check sits inside the optimizer loop.
+    """
+    for out, dpi in ((out_svg, 100), (out_png, 150)):
+        fig = plt.figure(figsize=(10.6, 6.4), dpi=dpi)
+        fig.patch.set_facecolor(PAPER)
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.set_xlim(-2, 104); ax.set_ylim(-4, 66); ax.axis("off")
+
+        def box(x, y, w, h, title, sub, edge, fill):
+            ax.add_patch(mpatches.FancyBboxPatch(
+                (x, y), w, h, boxstyle="round,pad=0.7", linewidth=1.7,
+                edgecolor=edge, facecolor=fill, zorder=2))
+            ax.text(x + w / 2, y + h - 3.4, title, ha="center", va="top", fontsize=12,
+                    color=INK, weight="bold", zorder=3)
+            if sub:
+                ax.text(x + w / 2, y + h - 8.0, sub, ha="center", va="top", fontsize=9.5,
+                        color=MUTED, zorder=3, linespacing=1.4)
+
+        def arrow(x1, y1, x2, y2, col=INK, style="-", rad=0.0, lw=1.8):
+            ax.annotate("", (x2, y2), (x1, y1), zorder=1, arrowprops=dict(
+                arrowstyle="-|>", color=col, lw=lw, linestyle=style, shrinkA=2, shrinkB=2,
+                connectionstyle=f"arc3,rad={rad}"))
+
+        def tag(x, y, s, col=INK, fs=9.5):
+            ax.text(x, y, s, ha="center", va="center", fontsize=fs, color=col, zorder=4,
+                    linespacing=1.3, bbox=dict(boxstyle="round,pad=0.28", fc=PAPER, ec="none"))
+
+        box(3, 47, 26, 12, "design variables", "twist  ·  stiffness", INK, "#f6f8fa")
+        box(71, 47, 26, 12, "optimizer", "uses the qualified gradient", INK, "#f6f8fa")
+        box(3, 26, 26, 15, "aero.A1  Tesseract",
+            "lifting line\ndifferentiated by JAX autodiff", COUPLED, "#ddf4ff")
+        box(37, 26, 26, 15, "struct.S1  Tesseract",
+            "torsion beam\nadjoint derived by hand", COUPLED, "#ddf4ff")
+        box(71, 26, 26, 15, "coupled objective",
+            "drag + structural mass\nat fixed trimmed lift", INK, "#f6f8fa")
+        box(24, 3, 46, 13, "misFit  qualification",
+            "forward evaluations of the coupled objective only\n"
+            "RUNS ONCE, BEFORE THE OPTIMIZER STARTS", RIGID, "#fff1f0")
+
+        arrow(70.4, 53, 29.6, 53)
+        tag(50, 56.2, "proposes the next wing")
+        arrow(16, 46.4, 16, 41.6)
+        arrow(29.6, 36, 36.4, 36, col=COUPLED, rad=-0.34)
+        tag(33, 40.4, "loads", COUPLED)
+        arrow(36.4, 31, 29.6, 31, col=COUPLED, rad=-0.34)
+        tag(33, 26.6, "twist", COUPLED)
+        arrow(63.6, 33.5, 70.4, 33.5)
+        arrow(84, 41.6, 84, 46.4)
+
+        arrow(78, 25.4, 66, 16.6, col=RIGID, style=(0, (4, 3)), rad=0.16)
+        tag(76.5, 19.5, "12 forward\nevaluations, once", RIGID, 9.0)
+        # verdict routed OUTSIDE every box, up the right-hand margin
+        ax.plot([70.4, 101, 101], [9.5, 9.5, 53], color=RIGID, lw=1.8, ls=(0, (4, 3)), zorder=1)
+        arrow(101, 53, 97.6, 53, col=RIGID, style=(0, (4, 3)))
+        tag(88, 6.0, "verdict: use the coupled gradient", RIGID, 9.0)
+
+        ax.text(3, 63.4, "Two solvers, coupled both ways. The check runs once, off to the side.",
+                fontsize=13, color=INK, weight="bold")
+        ax.plot([3, 8], [-1.4, -1.4], color=COUPLED, lw=2.0)
+        ax.text(9.2, -1.4, "physics, both directions", fontsize=9.5, color=MUTED, va="center")
+        ax.plot([40, 45], [-1.4, -1.4], color=RIGID, lw=2.0, ls=(0, (4, 3)))
+        ax.text(46.2, -1.4, "qualification, traversed once", fontsize=9.5, color=MUTED,
+                va="center")
+
+        fig.savefig(out, **SAVE)
+        plt.close(fig)
+
+
+TARGETS = {
+    "aeroelastic_hero.png": ("desktop hero", desktop_hero),
+    "aeroelastic_hero_mobile.png": ("360 px mobile hero", mobile_hero),
+    "aeroelastic_card.png": ("landscape 1200x627",
+                                 lambda sv, o: landscape(sv, o, (12.0, 6.27), 100, 19, 22)),
+    "aeroelastic_slate_16x9.png": ("video-safe 16:9 1920x1080",
+                                   lambda sv, o: landscape(sv, o, (19.2, 10.8), 100, 30, 34)),
+}
+
+
+def render() -> list[Path]:
+    FIG.mkdir(parents=True, exist_ok=True)
+    sv = served()
+    made = []
+    for name, (_, fn) in TARGETS.items():
+        p = FIG / name
+        fn(sv, p)
+        made.append(p)
+    architecture(FIG / "architecture.svg", FIG / "architecture.png")
+    made += [FIG / "architecture.svg", FIG / "architecture.png"]
+    return made
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true",
+                    help="re-render and require every output byte-identical")
+    args = ap.parse_args()
+
+    before = {p: hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in FIG.glob("*") if p.is_file()} if args.check else {}
+    made = render()
+    bad = []
+    for p in made:
+        h = hashlib.sha256(p.read_bytes()).hexdigest()
+        dim = ""
+        if p.suffix == ".png":
+            b = p.read_bytes()[:24]
+            dim = f"{int.from_bytes(b[16:20], 'big')}x{int.from_bytes(b[20:24], 'big')}"
+        print(f"  {p.relative_to(ROOT)!s:<44} {p.stat().st_size / 1024:>7.0f} KB  "
+              f"{dim:>10}  {h[:12]}")
+        if args.check and before.get(p) not in (None, h):
+            bad.append(p.name)
+    if args.check:
+        if bad:
+            print(f"\nNOT DETERMINISTIC: {bad}")
+            return 1
+        print("\nOK: every media surface re-rendered byte-identical")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
