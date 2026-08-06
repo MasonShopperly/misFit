@@ -78,9 +78,16 @@ with it is that the aircraft is not rigid, and no endpoint on that component can
 Order 1 is the analytic signature of a gradient that is not a derivative of the objective it is
 paired with. **Cost: 12 evaluations of the coupled objective, once, before the optimizer starts.**
 
-Along the straight path between the aerodynamic-only design and the coupled design, the
-aerodynamic-only gradient points uphill on **100 %** of the path — minimum slope ratio **−0.940**,
-minimum cosine **−0.962**.
+**Driven by the aerodynamic component's own gradient, the same served pipeline reaches a different
+wing.** Its own rigid model scores that wing **0.9345** — effectively a tie with the coupled result.
+The real coupled aircraft scores it **1.0851: 16.2 % worse**, carrying **19.9 % more induced drag**
+at the same trimmed lift and the same structure. Both arms end at the stiffness bound with an
+identical mass proxy, so the comparison isolates the aerodynamic consequence alone.
+
+Along the straight path between the two designs the aerodynamic-only gradient points uphill at every
+sampled point, with a worst cosine of **−0.997** against the coupled gradient. The slope ratio
+reaches −24.4 at the left endpoint, where that gradient sits at its own optimum and the ratio is
+ill-conditioned.
 
 ## Role selection
 
@@ -103,7 +110,7 @@ L-BFGS-B with box bounds, every objective and gradient crossing the service boun
 | induced drag | `C_Di` = 0.004987 |
 | built-in tip washout | **5.7°** |
 | divergence margin | q/q_D = 0.747 |
-| structure against the aerodynamic-only design | **1.96× lighter** for the same lift |
+| structural mass proxy | 0.4966, at the lower stiffness bound |
 | wall time | 74.7 s |
 
 | service | `apply` | `vector_jacobian_product` |
@@ -120,7 +127,12 @@ L-BFGS-B with box bounds, every objective and gradient crossing the service boun
 - **Static aeroelasticity only.** No mass axis, so no flutter. On an unswept wing of this
   arrangement flutter can precede divergence, and this model is silent about that — silence is not
   a claim of safety.
-- **Synthetic benchmark.** The wing is a defensible reference case, not a measured aircraft.
+- **Synthetic benchmark.** A defensible reference case, not a measured aircraft, and sized by a
+  single 1 g cruise objective rather than by the manoeuvre, gust and strength cases that set real
+  wing stiffness.
+- **The optimizer spends divergence margin.** Both arms drive torsional stiffness to their lower
+  bound and end at `q/q_D` = 0.747 against 0.371 at the starting design. The bound stops them, not a
+  stability constraint.
 - **Qualification is local and directional.** It certifies the pairing at the points and directions
   tested. It is not a proof of global correctness.
 - **No cost advantage is claimed for continuous checking**; the opposite was measured.

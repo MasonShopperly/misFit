@@ -71,8 +71,13 @@ def replay() -> int:
     print(f"  induced drag   C_Di = {o['cdi']:.6f}")
     print(f"  tip washout    {abs(o['x'][2]) * 57.29578:.1f}°")
     print(f"  divergence     q/q_D = {o['q_over_qd']:.3f}")
-    print(f"  structure      {fig['structure_ratio']:.2f}× lighter than the design an "
-          f"aerodynamic-only gradient reaches")
+    a = served["aero_only"]
+    print(f"\n  {B}The same pipeline driven by the aerodynamic component's own gradient:{R}")
+    print(f"  its own model scored that wing {a['J_own']:.4f} — effectively a tie.")
+    print(f"  the real coupled aircraft scores it {a['J_coupled']:.4f}, "
+          f"{fig['aero_only_worse_pct']:.1f} % worse,")
+    print(f"  carrying {fig['aero_only_drag_excess_pct']:.1f} % more induced drag at the same "
+          f"lift and the same structure.")
 
     rule("4 · Both services, both directions")
     h = o["http"]

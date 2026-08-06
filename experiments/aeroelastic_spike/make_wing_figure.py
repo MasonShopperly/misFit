@@ -77,10 +77,14 @@ def r_hat_along(xa, xb, n=41):
 
 
 def main() -> int:
-    mx = json.loads((HERE / "baseline_matrix.json").read_text())
-    pick = {r["arm"]: r for r in mx["rows"] if r["start"] == 0}
-    xa = np.asarray(pick["APPROXIMATE_ONLY"]["m"])
-    xb = np.asarray(pick["FULL_FROM_START"]["m"])
+    # BOTH designs come from the SAME served run, so the figure and the headline numbers cannot
+    # disagree. They previously came from different runs -- the in-process matrix and the served
+    # optimization -- and reported different tip washout for "the same" design.
+    sv = json.loads((HERE / "served_optimize.json").read_text())
+    xa = np.asarray(sv["aero_only"]["x"])
+    xb = np.asarray(sv["optimize"]["x"])
+    ja_true, jb = sv["aero_only"]["J_coupled"], sv["optimize"]["J"]
+    ja_self = sv["aero_only"]["J_own"]
     a, c = state(xa), state(xb)
 
     fig = plt.figure(figsize=(10.6, 8.4), dpi=130)
@@ -97,9 +101,8 @@ def main() -> int:
     ax.set_ylabel("lift per span  [N/m]", fontsize=10.5, color=MUTED)
     ax.set_xlim(0, 1); ax.set_ylim(0, None)
     ax.legend(fontsize=10.5, frameon=False, loc="lower left")
-    ax.set_title(f"same lift on {a['mass'] / c['mass']:.2f}$\\times$ less structure "
-                 f"(proxy {a['mass']:.3f} $\\rightarrow$ {c['mass']:.3f}),  "
-                 f"$C_{{D_i}}$ {a['cdi']:.5f} $\\rightarrow$ {c['cdi']:.5f}",
+    ax.set_title(f"same lift, same structure — and {100 * (a['cdi'] / c['cdi'] - 1):.0f} % more "
+                 f"induced drag ({a['cdi']:.5f} vs {c['cdi']:.5f})",
                  fontsize=12, color=INK, pad=8)
 
     ax2 = fig.add_subplot(gs[1])
@@ -108,7 +111,7 @@ def main() -> int:
         ax2.plot(st["eta"], st["theta_g"], color=col, lw=1.6, ls="--", alpha=0.75)
         ax2.plot(st["eta"], st["theta_g"] + st["theta_e"], color=col, lw=2.6)
     ax2.set_ylabel("twist  [deg]", fontsize=10.5, color=MUTED)
-    ax2.set_xlabel("spanwise station        tip $\\leftarrow$          $\\rightarrow$ root",
+    ax2.set_xlabel("spanwise station        root $\\leftarrow$          $\\rightarrow$ tip",
                    fontsize=10.5, color=MUTED)
     ax2.set_xlim(0, 1)
     ax2.set_title(f"dashed: twist built in   ·   solid: twist in flight   ·   "
@@ -118,22 +121,30 @@ def main() -> int:
     t, r, cos = r_hat_along(xa, xb)
     ax3 = fig.add_subplot(gs[2])
     bad = r < ETA_1
-    ax3.axhspan(r.min() * 1.18, ETA_1, color=RIGID, alpha=0.10)
+    # The ratio is ill-conditioned at t = 0: the aerodynamic-only design is a stationary point of
+    # its OWN objective, so the denominator goes to zero there and the ratio blows up. Clip the
+    # display rather than let a small-denominator artifact set the scale, and say so on the axis.
+    lo = max(-6.0, float(r.min()) * 1.15)
+    ax3.axhspan(lo, ETA_1, color=RIGID, alpha=0.10)
     ax3.axhline(ETA_1, color=RIGID, lw=1.4, ls=":")
     ax3.plot(t, r, color=INK, lw=2.6)
     ax3.plot(t[bad], r[bad], "o", color=RIGID, ms=4.5, zorder=4)
     ax3.plot([0], [r[0]], "o", color=RIGID, ms=11, mec="white", mew=1.8, zorder=5)
     ax3.plot([1], [r[-1]], "o", color=COUPLED, ms=11, mec="white", mew=1.8, zorder=5)
     ax3.set_xlim(-0.02, 1.02)
-    ax3.set_ylim(r.min() * 1.18, 0.45)
-    ax3.set_ylabel("$\\hat{r}$   measured / claimed slope", fontsize=10.5, color=MUTED)
+    ax3.set_ylim(lo, 0.75)
+    ax3.set_ylabel("measured / claimed slope", fontsize=10.5, color=MUTED)
+    if float(r.min()) < lo:
+        ax3.text(0.012, 0.055, f"(clipped: reaches {r.min():.1f} at the left endpoint, where the "
+                 f"aerodynamic-only gradient is at its own optimum)",
+                 transform=ax3.transAxes, fontsize=9, color=MUTED)
     ax3.set_xlabel("along the straight path from one design to the other", fontsize=10.5,
                    color=MUTED)
-    ax3.set_title("the aerodynamic-only gradient points uphill for "
-                  f"{100 * bad.mean():.0f} % of that path",
+    ax3.set_title(f"its own model scored it {ja_self:.4f} — a tie.  The real aircraft scores it "
+                  f"{ja_true:.4f}, {100 * (ja_true / jb - 1):.0f} % worse",
                   fontsize=12, color=INK, pad=8)
-    ax3.text(0.025, 0.90, "shaded: no step size helps — the gradient itself must change",
-             transform=ax3.transAxes, fontsize=10.5, color=RIGID, ha="left")
+    ax3.text(0.985, 0.30, "shaded: no step size helps —\nthe gradient itself must change",
+             transform=ax3.transAxes, fontsize=10.5, color=RIGID, ha="right")
     ax3.text(0.0, -0.20, "aerodynamic-only design", transform=ax3.get_xaxis_transform(),
              fontsize=10, color=RIGID, ha="left", va="top")
     ax3.text(1.0, -0.20, "coupled design", transform=ax3.get_xaxis_transform(),
@@ -151,6 +162,11 @@ def main() -> int:
         "rigid": {k: v for k, v in a.items() if not isinstance(v, np.ndarray)},
         "coupled": {k: v for k, v in c.items() if not isinstance(v, np.ndarray)},
         "structure_ratio": a["mass"] / c["mass"],
+        "aero_only_self_scored": ja_self,
+        "aero_only_true_scored": ja_true,
+        "coupled_scored": jb,
+        "aero_only_worse_pct": 100.0 * (ja_true / jb - 1.0),
+        "aero_only_drag_excess_pct": 100.0 * (a["cdi"] / c["cdi"] - 1.0),
         "path_uphill_fraction": float(bad.mean()),
         "path_r_hat_min": float(r.min()),
         "path_cos_min": float(cos.min()),

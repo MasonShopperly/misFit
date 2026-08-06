@@ -153,6 +153,37 @@ def main() -> int:
         wall = time.perf_counter() - t0
         opt_calls = {k: CALLS.n.get(k, 0) - base.get(k, 0) for k in CALLS.n}
 
+        # The SAME pipeline, driven by the aerodynamic component's own gradient, so the figure and
+        # the headline numbers come from one run rather than two. Without this arm the comparison
+        # design came from the in-process matrix and the two disagreed on tip washout.
+        print("\n  aerodynamic-only arm: same pipeline, A1's own gradient")
+        base_r = dict(CALLS.n)
+        hist_r = []
+
+        def fg_rigid(m):
+            j, g = rigid_objective_and_gradient(np.asarray(m), cdi_ref, mass_ref)
+            hist_r.append(j)
+            return j, np.asarray(g, np.float64)
+
+        res_r = minimize(fg_rigid, x0, jac=True, method="L-BFGS-B",
+                         bounds=[(-TWIST_BOUND, TWIST_BOUND)] * 3 + [(S_FLOOR, S_CEIL)] * 3,
+                         options={"maxiter": 60, "ftol": 1e-12})
+        # scored on the TRUE coupled objective, which is the only fair comparison
+        j_r_true = served_gradient(res_r.x, V, cdi_ref, mass_ref, CL_TARGET)[0]
+        st_r = coupled_forward(res_r.x[:3], res_r.x[3:],
+                               float(A.trim_alpha(W, jnp.asarray(res_r.x[:3]),
+                                                  jnp.asarray(res_r.x[3:]), V, CL_TARGET,
+                                                  A.solve_coupled)), V)
+        qd_r = float(A.divergence_q(W, jnp.asarray(res_r.x[3:])))
+        print(f"    its own objective {res_r.fun:.6f}; scored coupled {j_r_true:.6f}  "
+              f"CDi {st_r['cdi']:.6f}  mass {st_r['mass']:.4f}  "
+              f"q/q_D {0.5 * RHO * V ** 2 / qd_r:.3f}")
+        out["aero_only"] = {"J_own": float(res_r.fun), "J_coupled": float(j_r_true),
+                            "x": res_r.x.tolist(), "cdi": st_r["cdi"], "mass": st_r["mass"],
+                            "cl": st_r["cl"], "q_over_qd": 0.5 * RHO * V ** 2 / qd_r,
+                            "nit": int(res_r.nit),
+                            "http": {k: CALLS.n.get(k, 0) - base_r.get(k, 0) for k in CALLS.n}}
+
         st = coupled_forward(res.x[:3], res.x[3:],
                              float(A.trim_alpha(W, jnp.asarray(res.x[:3]), jnp.asarray(res.x[3:]),
                                                 V, CL_TARGET, A.solve_coupled)), V)
@@ -164,6 +195,7 @@ def main() -> int:
         print(f"  CL {st['cl']:.4f}  CDi {st['cdi']:.6f}  q/q_D {0.5 * RHO * V ** 2 / qd:.3f}")
         out["optimize"] = {"J0": hist[0], "J": float(res.fun), "nit": int(res.nit),
                            "x": res.x.tolist(), "cl": st["cl"], "cdi": st["cdi"],
+                           "mass": float(A.mass_proxy(W, jnp.asarray(res.x[3:]))),
                            "q_over_qd": 0.5 * RHO * V ** 2 / qd, "wall_s": wall,
                            "http": opt_calls}
 
