@@ -1,0 +1,194 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: Apache-2.0
+"""The adopted vertical: qualify the provider once, then optimize across the served boundary.
+
+Binds 8811-8812 and must be serialised against any other driver .
+
+The baseline
+matrix showed per-iteration arbitration loses to a blind schedule under both premises; the
+qualification study showed the shipped cross-component check separates the pairs perfectly for 24
+forward evaluations. So the check runs ONCE, before the optimizer starts, and the optimizer then
+uses the gradient the check qualified.
+
+THE RIGID PROVIDER IS NOT A CONTRIVANCE HERE -- IT IS THE AERODYNAMIC COMPONENT USED ALONE.
+`aero.A1` is a complete, correct, self-consistent aerodynamic solver with its own derivative
+endpoints. Ask it for a gradient and you get the exact derivative of the rigid-wing objective. The
+only thing wrong with it is that the aircraft is not rigid, and no endpoint on A1 can tell you that.
+The cross-component check can, from forward evaluations of the coupled objective alone.
+
+    .venv/bin/python experiments/aeroelastic_spike/run_served_optimize.py
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT))
+
+import jax                                                                # noqa: E402
+import jax.numpy as jnp                                                   # noqa: E402
+import numpy as np                                                        # noqa: E402
+from scipy.optimize import minimize                                       # noqa: E402
+
+import aero_struct as A                                                   # noqa: E402
+from aero_struct import RHO, Wing                                         # noqa: E402
+from pilot import CL_TARGET, V, W_MASS, refs                              # noqa: E402
+from run_served import (                                                  # noqa: E402
+    AERO, CALLS, P_AERO, P_STRUCT, STRUCT, assert_ports_free, call,
+    coupled_adjoint, coupled_forward, served_gradient, start_server, wait_healthy,
+)
+from scripts.misfit_check import run_check                                # noqa: E402
+
+W = Wing()
+S_FLOOR, S_CEIL = -0.7, 1.0
+TWIST_BOUND = 0.10
+
+
+def rigid_state(t_ctrl, s_ctrl, alpha):
+    """The aerodynamic component used ALONE: no structural feedback, theta = 0."""
+    twist = np.asarray(A.twist_profile(W, jnp.asarray(t_ctrl)))
+    ao = call(AERO, "apply", {"alpha_tot": alpha + twist, "v": np.float64(V)})
+    so = call(STRUCT, "apply", {"torque": np.zeros(len(twist)),
+                                "s_ctrl": np.asarray(s_ctrl, np.float64)})
+    return {"cl": float(ao["cl"]), "cdi": float(ao["cdi"]), "mass": float(so["mass"]),
+            "u": alpha + twist}
+
+
+def rigid_objective_and_gradient(x, cdi_ref, mass_ref):
+    """A1's own gradient, exactly: correct for the rigid model, blind to the structure."""
+    t_ctrl, s_ctrl = np.asarray(x[:3]), np.asarray(x[3:])
+    s0 = rigid_state(t_ctrl, s_ctrl, 0.0)
+    s1 = rigid_state(t_ctrl, s_ctrl, 1.0)
+    alpha = (CL_TARGET - s0["cl"]) / (s1["cl"] - s0["cl"])
+    st = rigid_state(t_ctrl, s_ctrl, alpha)
+    j = st["cdi"] / cdi_ref + W_MASS * st["mass"] / mass_ref
+
+    h = 1e-3
+    dcdi_da = (rigid_state(t_ctrl, s_ctrl, alpha + h)["cdi"]
+               - rigid_state(t_ctrl, s_ctrl, alpha - h)["cdi"]) / (2 * h)
+    lam = (dcdi_da / cdi_ref) / (s1["cl"] - s0["cl"])
+    ain = {"alpha_tot": st["u"], "v": np.float64(V)}
+    u_bar = np.asarray(call(AERO, "vector_jacobian_product", ain,
+                            vjp_inputs=["alpha_tot"], vjp_outputs=["cl", "cdi"],
+                            cotangent_vector={"cl": np.float64(-lam),
+                                              "cdi": np.float64(1.0 / cdi_ref)})["alpha_tot"],
+                       np.float64)
+    s_bar = np.asarray(call(STRUCT, "vector_jacobian_product",
+                            {"torque": np.zeros(u_bar.size), "s_ctrl": s_ctrl},
+                            vjp_inputs=["s_ctrl"], vjp_outputs=["mass"],
+                            cotangent_vector={"mass": np.float64(W_MASS / mass_ref)})["s_ctrl"],
+                       np.float64)
+    dtwist_dt = np.asarray(jax.jacobian(lambda tc: A.twist_profile(W, tc))(jnp.asarray(t_ctrl)))
+    return j, np.concatenate([dtwist_dt.T @ u_bar, s_bar])
+
+
+def main() -> int:
+    assert_ports_free([P_AERO, P_STRUCT])
+    procs = []
+    out = {}
+    try:
+        procs.append(start_server(HERE / "a1_aero" / "tesseract_api.py", P_AERO))
+        procs.append(start_server(HERE / "s1_structure" / "tesseract_api.py", P_STRUCT))
+        wait_healthy(AERO)
+        wait_healthy(STRUCT)
+        cdi_ref, mass_ref = refs()
+        x0 = np.zeros(6)
+        print(f"aero.A1 :{P_AERO} (JAX autodiff)   struct.S1 :{P_STRUCT} (hand adjoint)\n")
+
+        # ---------------------------------------------------------------- step 1: qualify
+        print("STEP 1 -- qualify the aerodynamic component's own gradient against the COUPLED")
+        print("          objective, once, using only forward evaluations of that objective.")
+        base = dict(CALLS.n)
+
+        def J_coupled(m):
+            """FORWARD ONLY. Calling served_gradient here would compute an adjoint the check never
+            uses and inflate the measured qualification cost by every VJP round trip it makes."""
+            t_ctrl, s_ctrl = np.asarray(m[:3]), np.asarray(m[3:])
+            s0 = coupled_forward(t_ctrl, s_ctrl, 0.0, V)
+            s1 = coupled_forward(t_ctrl, s_ctrl, 1.0, V)
+            alpha = (CL_TARGET - s0["cl"]) / (s1["cl"] - s0["cl"])
+            st = coupled_forward(t_ctrl, s_ctrl, alpha, V)
+            return st["cdi"] / cdi_ref + W_MASS * st["mass"] / mass_ref
+
+        def g_rigid(m):
+            return rigid_objective_and_gradient(m, cdi_ref, mass_ref)[1]
+
+        rng = np.random.default_rng(20260806)
+        dirs = {f"random-{i}": rng.normal(0, 1, 6) for i in range(2)}
+        rec = run_check(J_coupled, g_rigid, x0, dirs)
+        qual_calls = {k: CALLS.n.get(k, 0) - base.get(k, 0) for k in CALLS.n}
+        orders = [v.get("fitted_order") for v in rec["directions"].values()]
+        print(f"  verdict: {rec['verdict']}   fitted orders "
+              f"{' '.join(f'{o:.2f}' for o in orders if isinstance(o, float))}")
+        print(f"  cost: {rec['objective_applies_total']} coupled-objective evaluations, "
+              f"{rec['gradient_calls']} gradient call")
+        print(f"  HTTP during qualification: {qual_calls}")
+        out["qualification"] = {"verdict": rec["verdict"], "orders": orders,
+                                "objective_applies": rec["objective_applies_total"],
+                                "http": qual_calls}
+        if rec["verdict"] != "FAIL":
+            print("  -> the rigid gradient qualifies; it would be used. (It does not.)")
+        else:
+            print("  -> DISQUALIFIED. The optimizer uses the coupled adjoint instead.")
+
+        # ---------------------------------------------------------------- step 2: optimize
+        print("\nSTEP 2 -- optimize with the qualified gradient, every call across the boundary")
+        base = dict(CALLS.n)
+        hist = []
+        t0 = time.perf_counter()
+
+        def fg(m):
+            j, g, *_ = served_gradient(np.asarray(m), V, cdi_ref, mass_ref, CL_TARGET)
+            hist.append(j)
+            return j, np.asarray(g, np.float64)
+
+        res = minimize(fg, x0, jac=True, method="L-BFGS-B",
+                       bounds=[(-TWIST_BOUND, TWIST_BOUND)] * 3 + [(S_FLOOR, S_CEIL)] * 3,
+                       options={"maxiter": 60, "ftol": 1e-12})
+        wall = time.perf_counter() - t0
+        opt_calls = {k: CALLS.n.get(k, 0) - base.get(k, 0) for k in CALLS.n}
+
+        st = coupled_forward(res.x[:3], res.x[3:],
+                             float(A.trim_alpha(W, jnp.asarray(res.x[:3]), jnp.asarray(res.x[3:]),
+                                                V, CL_TARGET, A.solve_coupled)), V)
+        qd = float(A.divergence_q(W, jnp.asarray(res.x[3:])))
+        print(f"  J {hist[0]:.6f} -> {res.fun:.6f}  ({100 * (1 - res.fun / hist[0]):.1f} % better)"
+              f"  in {res.nit} iterations, {wall:.1f} s")
+        print(f"  design: twist {[round(float(np.degrees(v)), 2) for v in res.x[:3]]} deg, "
+              f"log GJ {[round(float(v), 3) for v in res.x[3:]]}")
+        print(f"  CL {st['cl']:.4f}  CDi {st['cdi']:.6f}  q/q_D {0.5 * RHO * V ** 2 / qd:.3f}")
+        out["optimize"] = {"J0": hist[0], "J": float(res.fun), "nit": int(res.nit),
+                           "x": res.x.tolist(), "cl": st["cl"], "cdi": st["cdi"],
+                           "q_over_qd": 0.5 * RHO * V ** 2 / qd, "wall_s": wall,
+                           "http": opt_calls}
+
+        # ---------------------------------------------------------------- step 3: participation
+        print("\nSTEP 3 -- endpoint inventory. Both services, both directions, no bypass.")
+        print(f"  {'endpoint':<40} {'qualify':>9} {'optimize':>10}")
+        for k in sorted(set(qual_calls) | set(opt_calls)):
+            print(f"  {k:<40} {qual_calls.get(k, 0):>9d} {opt_calls.get(k, 0):>10d}")
+        ok = (opt_calls.get("aero.A1.apply", 0) > 0 and opt_calls.get("struct.S1.apply", 0) > 0
+              and opt_calls.get("aero.A1.vector_jacobian_product", 0) > 0
+              and opt_calls.get("struct.S1.vector_jacobian_product", 0) > 0)
+        print(f"  both components serve apply AND vjp during optimization: {ok}")
+        out["both_participate"] = bool(ok)
+        (HERE / "served_optimize.json").write_text(json.dumps(out, indent=1) + "\n")
+        print("\nwrote served_optimize.json")
+    finally:
+        for p in procs:
+            p.terminate()
+        for p in procs:
+            try:
+                p.wait(timeout=10)
+            except Exception:
+                p.kill()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
