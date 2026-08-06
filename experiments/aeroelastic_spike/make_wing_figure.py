@@ -146,6 +146,16 @@ def main() -> int:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, facecolor="white")
+    # Save the figure's derived numbers, so the caption can be checked against this file.
+    (HERE / "wing_figure.json").write_text(json.dumps({
+        "rigid": {k: v for k, v in a.items() if not isinstance(v, np.ndarray)},
+        "coupled": {k: v for k, v in c.items() if not isinstance(v, np.ndarray)},
+        "structure_ratio": a["mass"] / c["mass"],
+        "path_uphill_fraction": float(bad.mean()),
+        "path_r_hat_min": float(r.min()),
+        "path_cos_min": float(cos.min()),
+        "eta_1": ETA_1,
+    }, indent=1) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}  ({OUT.stat().st_size / 1024:.0f} KB)")
     print(f"  aerodynamic-only: CDi {a['cdi']:.6f}  structure {a['mass']:.4f}  "
           f"q/q_D {a['q_over_qd']:.3f}")

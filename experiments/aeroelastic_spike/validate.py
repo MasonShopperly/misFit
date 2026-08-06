@@ -21,6 +21,7 @@ import aero_struct as A                                                   # noqa
 from aero_struct import A0, RHO, Wing                                     # noqa: E402
 
 FAILURES: list[str] = []
+RECT_DELTA: list[tuple[float, float]] = []
 
 
 def check(name: str, got: float, want: float, tol: float, unit: str = "") -> None:
@@ -83,6 +84,7 @@ def main() -> int:
         aa = A.solve_aero(wa, jnp.full(wa.n_aero, alpha))
         ca, da = A.coefficients(wa, aa)
         ea = float(ca ** 2 / (jnp.pi * wa.ar * da))
+        RECT_DELTA.append((ar, 1.0 / ea - 1.0))
         print(f"      AR={ar:<5.1f} e={ea:.6f}  delta={1.0 / ea - 1.0:.6f}")
     ok = e_span < 1.0 and float(clr) < A0 * alpha
     print(f"  {'PASS' if ok else 'FAIL'}  rectangular e < 1 and CL below the 2-D value")
@@ -171,6 +173,16 @@ def main() -> int:
         print(f"    N_aero={na:<4d} N_elem={ne:<4d} tip twist={float(th[-1]):.8f}  "
               f"CL={float(cl):.8f}  CDi={float(cdi):.8f}")
 
+    import json
+    (Path(__file__).resolve().parent / "validation.json").write_text(json.dumps({
+        "elliptic_cl": float(cl), "elliptic_cl_rel": abs(float(cl) - float(cl_want)) / float(cl_want),
+        "elliptic_cdi_rel": abs(float(cdi) - float(cl ** 2 / (jnp.pi * w.ar)))
+                            / float(cl ** 2 / (jnp.pi * w.ar)),
+        "rect_delta": {str(ar): d for ar, d in RECT_DELTA},
+        "divergence_strip_rel": abs(q_num - float(q_strip)) / float(q_strip),
+        "divergence_llt_over_strip": q_llt / float(q_strip),
+        "failures": FAILURES,
+    }, indent=1) + "\n")
     print()
     if FAILURES:
         print(f"FAILED: {len(FAILURES)} checks -> {FAILURES}")

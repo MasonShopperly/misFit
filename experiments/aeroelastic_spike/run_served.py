@@ -205,6 +205,7 @@ def main() -> int:
         wait_healthy(STRUCT)
         print(f"aero.A1 on {P_AERO} (JAX autodiff)   struct.S1 on {P_STRUCT} (hand adjoint)\n")
 
+        fwd_rows, bwd_rows = [], []
         print("FORWARD -- the partitioned fixed point over HTTP vs the monolithic solve")
         t_ctrl = np.array([0.05, 0.01, -0.06])
         s_ctrl = np.array([0.1, -0.2, -0.4])
@@ -218,6 +219,9 @@ def main() -> int:
             print(f"  V={v:>5.0f}  q/q_D={0.5 * RHO * v ** 2 / qd:.3f}  round trips={st['iters']:>3d}  "
                   f"theta rel={rel:.2e}  CL {st['cl']:.9f} vs {float(cl_ref):.9f}  "
                   f"CDi {st['cdi']:.9f} vs {float(cdi_ref):.9f}")
+            fwd_rows.append({"v": v, "q_over_qd": 0.5 * RHO * v ** 2 / qd,
+                             "round_trips": st["iters"], "theta_rel_err": rel,
+                             "cl_served": st["cl"], "cl_mono": float(cl_ref)})
 
         print("\nBACKWARD -- the coupled adjoint over HTTP vs the monolithic JAX gradient")
         cdi_ref_v, mass_ref_v = refs()
@@ -235,12 +239,16 @@ def main() -> int:
             rel = float(np.max(np.abs(g_served - g_mono)) / np.max(np.abs(g_mono)))
             print(f"  V={v:>5.0f}  adjoint round trips={it:>3d}  J {j_served:.10f} vs "
                   f"{float(j_mono(jnp.asarray(x), v)):.10f}   grad rel err={rel:.3e}")
+            bwd_rows.append({"v": v, "adjoint_round_trips": it, "grad_rel_err": rel})
             print(f"        served {np.array2string(g_served, precision=6)}")
             print(f"        mono   {np.array2string(g_mono, precision=6)}")
 
         print("\nENDPOINT INVENTORY -- what each component was actually asked for")
         for k in sorted(CALLS.n):
             print(f"  {k:<40s} {CALLS.n[k]:>6d}")
+        (RESULTS / "verification.json").write_text(json.dumps(
+            {"forward": fwd_rows, "backward": bwd_rows, "calls": CALLS.n}, indent=1) + "\n")
+        print(f"  wrote {(RESULTS / 'verification.json').name}")
     finally:
         for p in procs:
             p.terminate()
