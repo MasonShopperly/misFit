@@ -17,9 +17,9 @@ so the probe already measures the value the ratio test converges to as the radiu
 If r_hat < eta_1 then lim rho < eta_1: NO radius admits an acceptable step along this direction.
 Contracting is provably futile; the GRADIENT must change instead.
 
-The classifier is deliberately a separate, side-effect-free module (do not fold
-the classifier into opaque optimizer conditionals). It decides nothing about recovery -- it only
-classifies -- and the state machine in `recovery.py` decides what to do.
+The classifier is deliberately a separate, side-effect-free module rather than a set of conditionals
+buried in the optimizer, so its behaviour can be read and tested on its own. It decides nothing
+about recovery -- it only classifies -- and the state machine in `recovery.py` decides what to do.
 """
 from __future__ import annotations
 
@@ -28,6 +28,14 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .config import RC_DD_NONNEG, RC_FUTILE, TR, TRConfig
+
+# The seventh reason code, produced only by the noise-floor branch below. It was a bare literal for
+# a while, which is a blemish: a code that CAN appear in a record was not a name anywhere. It is
+# named here rather than in config.py because config.py holds the fixed settings and this is
+# not one -- it is the string this module already emits, given one spelling so a second consumer
+# reproduces it instead of retyping it. The value is unchanged, and it is deliberately NOT added to
+# config.REASON_CODES, which enumerates the frozen codes.
+RC_PROBE_INDETERMINATE = "probe_indeterminate"
 
 
 @dataclass(frozen=True)
@@ -56,7 +64,7 @@ def classify(
 ) -> FutilityVerdict:
     """Classify one probe. Pure: no I/O, no state, no radius, no gradient.
 
-    Edge cases, all frozen :
+    Edge cases, all frozen before the experiment was evaluated:
 
     * `dd_supplied >= 0` -- MUST NOT happen. The optimizer requires pred > 0, and with (B + lambda I)
       positive semidefinite from the exact subproblem solve, s = -(B + lambda I)^{-1} g gives
@@ -73,22 +81,23 @@ def classify(
     * `probe_verdict == "indeterminate"` -- the verifier's noise floor fired: |dd_fd| is at or below
       1e-9*|J|, so its SIGN AND MAGNITUDE ARE MEANINGLESS. r_hat would then be a ratio of noise to a
       real number, i.e. ~0, which is < eta_1 and would raise a SPURIOUS certificate and buy a
-      gradient for nothing. Relative discrepancy is meaningless as
-      ||grad J|| -> 0, and this is the same problem one level up. The probe is marked UNUSABLE.
+      gradient for nothing. It is the same confounder as a relative discrepancy being meaningless as
+      ||grad J|| -> 0, reappearing one level up. The probe is marked UNUSABLE.
 
-      The design assumes that "a probe returning `indeterminate` never reaches this classifier as a
-      usable record". That is an assertion about the SYSTEM, and it is enforced HERE -- passing the
-      verdict through is the enforcement. Phase 3A observed 0 indeterminate verdicts across all
-      18,394 probes, so this is expected to be inert; it is implemented so that this does not rest on luck.
+      The design assumes that a probe returning `indeterminate` never reaches this classifier
+      as a usable record. That is an assertion about the SYSTEM, and it is enforced HERE -- passing
+      the verdict through is the enforcement. The run observed 0 indeterminate verdicts across all
+      18,394 probes, so this branch is expected to be inert; it is implemented because a claim that
+      is only true by luck is not a claim worth making.
 
-    The noise-floor branch itself stays where it has always been -- inside the verifier Tesseract
-    (`experiments/verifier_tesseract/tesseract_api.py`), unchanged.
+    The noise-floor branch itself stays where it belongs, inside the verifier component, and is
+    unchanged.
     """
     if probe_verdict == "indeterminate":
         return FutilityVerdict(
             futile=False, readmissible=False, usable=False, r_hat=None,
             dd_supplied=dd_supplied, dd_independent=dd_independent,
-            reason_code="probe_indeterminate",
+            reason_code=RC_PROBE_INDETERMINATE,
         )
 
     if not math.isfinite(dd_supplied) or not math.isfinite(dd_independent):
