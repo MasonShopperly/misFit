@@ -2,8 +2,8 @@
  "v": 80.0,
  "cl_target": 0.5,
  "w_mass": 0.35,
- "c_purchase": 1,
- "adjoint_cost_ratio": 1.1779753990797277,
+ "c_purchase": 2,
+ "adjoint_cost_ratio": 2.459438368818491,
  "rows": [
   {
    "start": 0,
@@ -31,7 +31,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 202,
     "n_apply_verifier": 0,
     "n_grad_supplied": 107,
@@ -96,7 +96,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 50,
     "n_apply_verifier": 0,
     "n_grad_supplied": 11,
@@ -204,7 +204,7 @@
     }
    ],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 173,
     "n_apply_verifier": 348,
     "n_grad_supplied": 11,
@@ -225,7 +225,7 @@
     },
     "closure_ok": false,
     "closure_discrepancies": [
-     "n_apply_objective=173 != 2 + 93 + 78 + 1*86 = 259"
+     "n_apply_objective=173 != 2 + 93 + 78 + 2*86 = 345"
     ]
    },
    "arm": "p3b",
@@ -271,7 +271,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 99,
     "n_apply_verifier": 0,
     "n_grad_supplied": 72,
@@ -336,7 +336,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 48,
     "n_apply_verifier": 0,
     "n_grad_supplied": 9,
@@ -444,7 +444,7 @@
     }
    ],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 104,
     "n_apply_verifier": 210,
     "n_grad_supplied": 11,
@@ -465,7 +465,7 @@
     },
     "closure_ok": false,
     "closure_discrepancies": [
-     "n_apply_objective=104 != 2 + 62 + 40 + 1*55 = 159"
+     "n_apply_objective=104 != 2 + 62 + 40 + 2*55 = 214"
     ]
    },
    "arm": "p3b",
@@ -511,7 +511,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 182,
     "n_apply_verifier": 0,
     "n_grad_supplied": 108,
@@ -576,7 +576,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 48,
     "n_apply_verifier": 0,
     "n_grad_supplied": 9,
@@ -684,7 +684,7 @@
     }
    ],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 125,
     "n_apply_verifier": 252,
     "n_grad_supplied": 11,
@@ -705,7 +705,7 @@
     },
     "closure_ok": false,
     "closure_discrepancies": [
-     "n_apply_objective=125 != 2 + 65 + 58 + 1*58 = 183"
+     "n_apply_objective=125 != 2 + 65 + 58 + 2*58 = 241"
     ]
    },
    "arm": "p3b",
@@ -751,7 +751,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 99,
     "n_apply_verifier": 0,
     "n_grad_supplied": 58,
@@ -816,7 +816,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 41,
     "n_apply_verifier": 0,
     "n_grad_supplied": 3,
@@ -924,7 +924,7 @@
     }
    ],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 137,
     "n_apply_verifier": 276,
     "n_grad_supplied": 5,
@@ -945,7 +945,7 @@
     },
     "closure_ok": false,
     "closure_discrepancies": [
-     "n_apply_objective=137 != 2 + 87 + 48 + 1*86 = 223"
+     "n_apply_objective=137 != 2 + 87 + 48 + 2*86 = 309"
     ]
    },
    "arm": "p3b",
@@ -991,7 +991,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 150,
     "n_apply_verifier": 0,
     "n_grad_supplied": 82,
@@ -1056,7 +1056,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 55,
     "n_apply_verifier": 0,
     "n_grad_supplied": 10,
@@ -1164,7 +1164,7 @@
     }
    ],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 120,
     "n_apply_verifier": 242,
     "n_grad_supplied": 11,
@@ -1185,7 +1185,7 @@
     },
     "closure_ok": false,
     "closure_discrepancies": [
-     "n_apply_objective=120 != 2 + 66 + 52 + 1*59 = 179"
+     "n_apply_objective=120 != 2 + 66 + 52 + 2*59 = 238"
     ]
    },
    "arm": "p3b",
@@ -1231,7 +1231,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 193,
     "n_apply_verifier": 0,
     "n_grad_supplied": 105,
@@ -1296,7 +1296,7 @@
    "events": [],
    "transitions": [],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 41,
     "n_apply_verifier": 0,
     "n_grad_supplied": 3,
@@ -1404,7 +1404,7 @@
     }
    ],
    "ledger": {
-    "c_purchase": 1,
+    "c_purchase": 2,
     "n_apply_objective": 199,
     "n_apply_verifier": 400,
     "n_grad_supplied": 7,
@@ -1425,7 +1425,7 @@
     },
     "closure_ok": false,
     "closure_discrepancies": [
-     "n_apply_objective=199 != 2 + 112 + 85 + 1*109 = 308"
+     "n_apply_objective=199 != 2 + 112 + 85 + 2*109 = 417"
     ]
    },
    "arm": "p3b",
