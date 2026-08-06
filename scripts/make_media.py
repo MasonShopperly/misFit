@@ -114,12 +114,13 @@ def mobile_hero(sv, out: Path) -> None:
     ax2.annotate(f"+{drag_excess:.0f}%", (a["cdi"], 0), textcoords="offset points",
                  xytext=(7, 0), fontsize=14, color=RIGID, weight="bold", va="center")
     ax2.set_xlim(0, max(vals) * 1.30)
-    ax2.set_ylim(-0.52, 1.72)
+    ax2.set_ylim(-0.72, 1.72)
     ax2.set_yticks([])
     ax2.set_xticks([])
     ax2.set_title("Use only the air simulator\nand it costs you drag",
                   fontsize=13, color=INK, pad=10, linespacing=1.3)
-    ax2.text(0, -0.46, "same lift  ·  same structure", fontsize=11, color=MUTED)
+    ax2.text(0, -0.40, "induced drag coefficient $C_{D_i}$", fontsize=11, color=INK)
+    ax2.text(0, -0.62, "same lift  ·  same structure", fontsize=11, color=MUTED)
     despine(ax2, keep=())
 
     fig.savefig(out, **SAVE)
