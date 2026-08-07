@@ -313,9 +313,9 @@ def architecture(out_svg: Path, out_png: Path) -> None:
             "torsion beam\nadjoint derived by hand", COUPLED, "#ddf4ff")
         box(71, 26, 26, 15, "coupled objective",
             "drag + structural mass\nat fixed trimmed lift", INK, "#f6f8fa")
-        box(24, 3, 46, 13, "misFit  qualification",
-            "forward evaluations of the coupled objective only\n"
-            "RUNS ONCE, BEFORE THE OPTIMIZER STARTS", RIGID, "#fff1f0")
+        box(24, 3, 46, 13, "coupled.C1  +  check-gradients",
+            "the assembled objective as a third Tesseract,\n"
+            "checked by the PLATFORM's own tool. ONCE, BEFORE THE OPTIMIZER", RIGID, "#fff1f0")
 
         arrow(70.4, 53, 29.6, 53)
         tag(50, 56.2, "proposes the next wing")
@@ -328,7 +328,7 @@ def architecture(out_svg: Path, out_png: Path) -> None:
         arrow(84, 41.6, 84, 46.4)
 
         arrow(78, 25.4, 66, 16.6, col=RIGID, style=(0, (4, 3)), rad=0.16)
-        tag(76.5, 19.5, "12 forward\nevaluations, once", RIGID, 9.0)
+        tag(76.5, 19.5, "13 evaluations,\nonce", RIGID, 9.0)
         # verdict routed OUTSIDE every box, up the right-hand margin
         ax.plot([70.4, 101, 101], [9.5, 9.5, 53], color=RIGID, lw=1.8, ls=(0, (4, 3)), zorder=1)
         arrow(101, 53, 97.6, 53, col=RIGID, style=(0, (4, 3)))
