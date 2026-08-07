@@ -17,9 +17,15 @@ only thing wrong with it is that the aircraft is not rigid, and no endpoint on A
 The cross-component check can, from forward evaluations of the coupled objective alone.
 
     .venv/bin/python experiments/aeroelastic_spike/run_served_optimize.py
+    .venv/bin/python experiments/aeroelastic_spike/run_served_optimize.py --out /tmp/live.json
+
+`--out` exists so a demonstration re-run does not have to overwrite the evidence it is meant to
+reproduce. The default is unchanged and still writes served_optimize.json, which is how the
+committed record is regenerated.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
@@ -88,6 +94,10 @@ def rigid_objective_and_gradient(x, cdi_ref, mass_ref):
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(HERE / "served_optimize.json"),
+                    help="where to write the record; defaults to the committed path")
+    dest = Path(ap.parse_args().out)
     assert_ports_free([P_AERO, P_STRUCT])
     procs = []
     out = {}
@@ -209,8 +219,8 @@ def main() -> int:
               and opt_calls.get("struct.S1.vector_jacobian_product", 0) > 0)
         print(f"  both components serve apply AND vjp during optimization: {ok}")
         out["both_participate"] = bool(ok)
-        (HERE / "served_optimize.json").write_text(json.dumps(out, indent=1) + "\n")
-        print("\nwrote served_optimize.json")
+        dest.write_text(json.dumps(out, indent=1) + "\n")
+        print(f"\nwrote {dest}")
     finally:
         for p in procs:
             p.terminate()

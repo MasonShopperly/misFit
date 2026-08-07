@@ -8,6 +8,13 @@
 The default REPLAYS the committed run and says so on every line it prints. `--live` starts both
 Tesseracts on 8811-8812 and recomputes everything. Nothing here presents a replay as a live
 computation.
+
+`--live` writes its record to a scratch file and then COMPARES it, field by field, against the
+committed one. It used to overwrite the committed record, which had two costs. A reader who
+followed the README's own instructions was left with a modified working tree --
+over `wall_s`, a stopwatch reading, since every other field reproduced exactly. And the run threw
+away the only interesting thing it had just established: that it reproduces. Now it reports that
+as a verdict, and the tree is untouched.
 """
 from __future__ import annotations
 
@@ -15,6 +22,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,11 +34,21 @@ def rule(title: str) -> None:
     print(f"\n{B}{title}{R}\n" + "─" * 76)
 
 
-def replay() -> int:
-    served = json.loads((AE / "served_optimize.json").read_text())
+def replay(served_path: Path | None = None) -> int:
+    """Print the demo from a served-optimize record.
+
+    `served_path` selects WHICH record section 3 and 4 come from, and nothing else. Sections 2 and
+    5 read `qualification.json` and `wing_figure.json`, which are committed studies produced by
+    other drivers -- a live re-run does not reproduce them, and tagging them as live would be the
+    cross-run splice this project has already published once. So each section is tagged with where
+    its own numbers came from, individually.
+    """
+    live = served_path is not None
+    served = json.loads((served_path or AE / "served_optimize.json").read_text())
     qual = json.loads((AE / "qualification.json").read_text())
     fig = json.loads((AE / "wing_figure.json").read_text())
     tag = f"{N}[replayed from committed evidence]{R}"
+    now = f"{N}[recomputed live, just now]{R}" if live else tag
 
     rule("1 · The coupled problem")
     print("  A flexible wing is loaded by the air, deforms, and the deformation changes the load.")
@@ -59,10 +77,14 @@ def replay() -> int:
     print(f"\n  {B}Each provider is a correct gradient of its own objective.{R}")
     print("  Only the crossed pairing fails, and it fails at first order — the signature of a")
     print("  gradient that is not a derivative of the objective it is paired with.")
-    print(f"  Cost: {served['qualification']['objective_applies']} evaluations of the coupled "
+    # Deliberately the COMMITTED record, not `served`: this section is tagged as committed
+    # evidence, so every number under that tag must be committed evidence. The live run prints its
+    # own qualification cost as it happens.
+    committed = json.loads((AE / "served_optimize.json").read_text())
+    print(f"  Cost: {committed['qualification']['objective_applies']} evaluations of the coupled "
           f"objective, paid once, before the optimizer starts.")
 
-    rule("3 · Optimize with the gradient that qualified  " + tag)
+    rule("3 · Optimize with the gradient that qualified  " + now)
     o = served["optimize"]
     print(f"  objective      {o['J0']:.4f}  →  {o['J']:.4f}   "
           f"({100 * (1 - o['J'] / o['J0']):.1f} % better in {o['nit']} iterations)")
@@ -74,12 +96,12 @@ def replay() -> int:
     a = served["aero_only"]
     print(f"\n  {B}The same pipeline driven by the aerodynamic component's own gradient:{R}")
     print(f"  its own model scored that wing {a['J_own']:.4f} — effectively a tie.")
-    print(f"  the real coupled aircraft scores it {a['J_coupled']:.4f}, "
+    print(f"  the two simulators together score it {a['J_coupled']:.4f}, "
           f"{fig['aero_only_worse_pct']:.1f} % worse,")
     print(f"  carrying {fig['aero_only_drag_excess_pct']:.1f} % more induced drag at the same "
           f"lift and the same structure.")
 
-    rule("4 · Both services, both directions")
+    rule("4 · Both services, both directions  " + now)
     h = o["http"]
     for k in ("aero.A1.apply", "aero.A1.vector_jacobian_product",
               "struct.S1.apply", "struct.S1.vector_jacobian_product"):
@@ -94,13 +116,76 @@ def replay() -> int:
 
     print(f"\n  figure  docs/figures/aeroelastic_wings.png")
     print(f"  report  results/aeroelastic_wing.md")
-    print(f"\n  {N}re-run live with:  .venv/bin/python scripts/aeroelastic_demo.py --live{R}")
+    if not live:
+        print(f"\n  {N}re-run live with:  .venv/bin/python scripts/aeroelastic_demo.py --live{R}")
     return 0
 
 
+# `wall_s` is how long this machine took. It is the one field that MUST differ between two honest
+# runs, and it is the only exemption -- everything else is a physical or accounting result and a
+# difference in any of it is a reproduction failure, not noise.
+TIMING_FIELDS = {"wall_s"}
+
+
+def flatten(node, prefix=""):
+    """Every leaf of the record, as dotted paths, so the comparison cannot skip a nested field."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from flatten(v, f"{prefix}.{k}" if prefix else str(k))
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from flatten(v, f"{prefix}[{i}]")
+    else:
+        yield prefix, node
+
+
+def compare(live_path: Path, committed_path: Path) -> int:
+    """Field by field against the committed record. Returns the number of real disagreements."""
+    a = dict(flatten(json.loads(live_path.read_text())))
+    b = dict(flatten(json.loads(committed_path.read_text())))
+    only = sorted(set(a) ^ set(b))
+    same, timing, differ = 0, [], []
+    for k in sorted(set(a) & set(b)):
+        if k.split(".")[-1] in TIMING_FIELDS:
+            timing.append((k, b[k], a[k]))
+        elif a[k] == b[k]:
+            same += 1
+        else:
+            differ.append((k, b[k], a[k]))
+
+    rule("Live against committed")
+    print(f"  {same} of {same + len(differ)} comparable fields reproduce EXACTLY, "
+          f"bit for bit, across the network.")
+    for k, was, now in timing:
+        print(f"  {N}{k}: {was} -> {now}   (wall-clock; exempt, this is a stopwatch reading){R}")
+    for k, was, now in differ:
+        print(f"  DIFFERS  {k}: committed {was!r}, live {now!r}")
+    for k in only:
+        print(f"  SHAPE    {k}: present in only one of the two records")
+    if differ or only:
+        print(f"\n  {B}{len(differ) + len(only)} disagreement(s). The committed evidence and this "
+              f"machine do not agree.{R}")
+    else:
+        print(f"\n  {B}The committed evidence is exactly what this machine just computed.{R}")
+    print(f"  {N}the committed record was not modified; the live one is at {live_path}{R}")
+    return len(differ) + len(only)
+
+
 def live() -> int:
-    print(f"{B}LIVE{R} — starting both Tesseracts and recomputing everything (~2 min)\n")
-    return subprocess.call([sys.executable, str(AE / "run_served_optimize.py")])
+    print(f"{B}LIVE{R} — starting both Tesseracts and recomputing everything (~2 min)\n",
+          flush=True)
+    committed = AE / "served_optimize.json"
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "served_optimize.live.json"
+        rc = subprocess.call([sys.executable, str(AE / "run_served_optimize.py"),
+                              "--out", str(out)])
+        if rc != 0 or not out.is_file():
+            print(f"\n{B}LIVE RUN FAILED{R} (exit {rc}). The committed evidence is untouched.")
+            return rc or 1
+        bad = compare(out, committed)
+        print()
+        replay(out)
+    return 1 if bad else 0
 
 
 def main() -> int:
