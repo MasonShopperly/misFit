@@ -497,7 +497,86 @@ def wing_morph(sv, out: Path) -> None:
     plt.close(fig)
 
 
+def validity_regime(sv, out: Path) -> None:
+    """Two panels, because one factor is not the answer and a one-panel figure would say it was.
+
+    The speed sweep at the committed optimized design shows a cosine falling from 1 through 0 to
+    -1, and this project read that as validity collapsing with operating condition. Two controls
+    say otherwise: at a generic design the same sweep barely moves, and at a fixed flight condition
+    walking toward the coupled optimum inverts the advice on its own. Both panels are here so the
+    figure cannot be quoted as the one-factor claim.
+
+    No region is called safe or unsafe. The bands say what was measured -- aligned, disagreement,
+    opposing advice -- and nothing about whether a reader's problem tolerates it.
+    """
+    del sv
+    rec = json.loads((AE / "validity_regime.json").read_text())
+    rows, rows_n = rec["rows"], rec["rows_neutral"]
+    seg = rec["segment"]
+
+    fig = plt.figure(figsize=(11.0, 4.6), dpi=150)
+    fig.patch.set_facecolor(PAPER)
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.15, 1.0], wspace=0.22,
+                          left=0.062, right=0.975, top=0.80, bottom=0.145)
+    fig.suptitle("The same wing, the same two derivative providers, and two different reasons "
+                 "the advice inverts", fontsize=13.5, color=INK, weight="bold", y=0.955)
+
+    def bands(ax, x0, x1, label=False):
+        ax.axhspan(0.0, 1.05, color=COUPLED, alpha=0.045)
+        ax.axhspan(-1.05, 0.0, color=RIGID, alpha=0.055)
+        ax.axhline(0.0, color=MUTED, lw=1.0, ls=(0, (4, 3)))
+        if label:
+            ax.text(x0 + 0.02 * (x1 - x0), 0.045, "the two agree on a descent direction",
+                    ha="left", va="bottom", fontsize=8.2, color=MUTED)
+            ax.text(x0 + 0.02 * (x1 - x0), -0.045,
+                    "the rigid provider points uphill\non the coupled objective",
+                    ha="left", va="top", fontsize=8.2, color=RIGID, linespacing=1.25)
+        ax.set_ylim(-1.08, 1.08)
+        ax.set_xlim(x0, x1)
+        ax.set_yticks([-1.0, -0.5, 0.0, 0.5, 1.0])
+        ax.grid(axis="y", color=GRID, lw=0.7, alpha=0.7)
+        ax.set_axisbelow(True)
+        despine(ax)
+
+    # ---- left: sweep the flight condition, at two designs
+    ax = fig.add_subplot(gs[0])
+    bands(ax, 0.0, 1.0, label=True)
+    xq = [r["q_over_qd"] for r in rows]
+    ax.plot(xq, [r["cos"] for r in rows], color=COUPLED, lw=2.6, marker="o", ms=3.6,
+            label="at the optimized design")
+    ax.plot([r["q_over_qd"] for r in rows_n], [r["cos"] for r in rows_n], color=MUTED, lw=2.2,
+            ls=(0, (5, 3)), marker="s", ms=3.2, label="at a generic design, same stiffness")
+    des = next(r for r in rows if abs(r["v"] - 80.0) < 1e-9)
+    ax.axvline(des["q_over_qd"], color=INK, lw=1.0, alpha=0.35)
+    ax.text(des["q_over_qd"] + 0.018, 0.90, "design\ncondition", ha="left", va="top",
+            fontsize=8.6, color=INK, linespacing=1.2)
+    ax.plot([des["q_over_qd"]], [des["cos"]], "o", ms=8, mfc="none", mec=COUPLED, mew=1.8)
+    ax.set_xlabel("dynamic pressure as a fraction of the wing's divergence pressure,  "
+                  "$q/q_D$", fontsize=10, color=INK)
+    ax.set_ylabel("cosine between the two gradients", fontsize=10, color=INK)
+    ax.set_title("Flight condition alone does not do it", fontsize=10.5, color=INK, pad=7)
+    ax.legend(loc="lower left", frameon=False, fontsize=8.8, labelcolor=INK)
+
+    # ---- right: hold the flight condition, walk the design
+    ax2 = fig.add_subplot(gs[1])
+    bands(ax2, 0.0, 1.0)
+    for key, color, lw, ls in (("80", COUPLED, 2.6, "-"), ("40", MUTED, 2.2, (0, (5, 3)))):
+        s = seg[key]
+        q = s[0]["q_over_qd"]
+        ax2.plot([r["t"] for r in s], [r["cos"] for r in s], color=color, lw=lw, ls=ls,
+                 marker="o" if key == "80" else "s", ms=3.6 if key == "80" else 3.2,
+                 label=f"held at $q/q_D$ = {q:.3f}")
+    ax2.set_xlabel("straight line from the generic design (0) to the optimized one (1)",
+                   fontsize=10, color=INK)
+    ax2.set_title("Nor does proximity to the optimum alone", fontsize=10.5, color=INK, pad=7)
+    ax2.legend(loc="lower left", frameon=False, fontsize=8.8, labelcolor=INK)
+    ax2.set_yticklabels([])
+    fig.savefig(out, **SAVE)
+    plt.close(fig)
+
+
 TARGETS = {
+    "validity_regime.png": ("gradient alignment, two factors", validity_regime),
     "aeroelastic_hero.png": ("desktop hero", desktop_hero),
     "aeroelastic_hero_mobile.png": ("360 px mobile hero", mobile_hero),
     "aeroelastic_card.png": ("landscape 1200x627",
