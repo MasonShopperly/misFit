@@ -91,9 +91,10 @@ def replay(served_path: Path | None = None) -> int:
     print(f"  trimmed lift   C_L = {o['cl']:.4f}          (held fixed — not bought by "
           f"carrying less)")
     print(f"  induced drag   C_Di = {o['cdi']:.6f}")
-    print(f"  tip washout    {abs(o['x'][2]) * 57.29578:.1f}°")
-    print(f"  divergence     q/q_D = {o['q_over_qd']:.3f}")
     a = served["aero_only"]
+    print(f"  washout        {abs(o['x'][0] - o['x'][2]) * 57.29578:.1f}° root to tip"
+          f"   (aerodynamic-only: {abs(a['x'][0] - a['x'][2]) * 57.29578:.1f}°)")
+    print(f"  divergence     q/q_D = {o['q_over_qd']:.3f}")
     print(f"\n  {B}The same pipeline driven by the aerodynamic component's own gradient:{R}")
     print(f"  its own model scored that wing {a['J_own']:.4f} — effectively a tie.")
     print(f"  the two simulators together score it {a['J_coupled']:.4f}, "
