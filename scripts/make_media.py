@@ -329,6 +329,85 @@ def architecture(out_svg: Path, out_png: Path) -> None:
         plt.close(fig)
 
 
+# ------------------------------------------------------------------ architecture for a narrow screen
+def architecture_mobile(out_png: Path) -> None:
+    """The same system, laid out for 360 px. Designed, not scaled.
+
+    The desktop diagram is 1590 px wide and reads left to right; at a phone's width its box text is
+    unreadable. This is a separate composition that reads top to bottom, which is the direction a
+    phone scrolls -- so the ordering of the two steps carries the one thing the diagram exists to
+    say: the check runs once, before the optimizer starts.
+
+    Deliberately reduced. No endpoint names, no call counts, no component identifiers: at this width
+    every one of those costs a line that the load-bearing logic needs.
+    """
+    fig = plt.figure(figsize=(3.60, 9.00), dpi=100)
+    fig.patch.set_facecolor(PAPER)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, 100); ax.set_ylim(0, 250); ax.axis("off")
+
+    L, R, CX = 13.0, 95.0, 54.0
+
+    def box(y, h, title, sub, edge, fill, x0=L, x1=R, ls="solid", tfs=12.0, tcol=INK):
+        ax.add_patch(mpatches.FancyBboxPatch(
+            (x0, y), x1 - x0, h, boxstyle="round,pad=0.9", linewidth=1.8, linestyle=ls,
+            edgecolor=edge, facecolor=fill, zorder=2))
+        cx = (x0 + x1) / 2
+        ty = y + h - 4.6 if sub else y + h / 2
+        ax.text(cx, ty, title, ha="center", va="center" if not sub else "top",
+                fontsize=tfs, color=tcol, weight="bold", zorder=3)
+        if sub:
+            ax.text(cx, y + h - 11.0, sub, ha="center", va="top", fontsize=10.0,
+                    color=MUTED, zorder=3, linespacing=1.35)
+
+    def down(x, y1, y2, col=INK, ls="solid"):
+        ax.annotate("", (x, y2), (x, y1), zorder=1, arrowprops=dict(
+            arrowstyle="-|>", color=col, lw=2.0, linestyle=ls, shrinkA=0, shrinkB=0))
+
+    def header(y, text, col):
+        ax.text(L, y, text, ha="left", va="center", fontsize=10.5, color=col, weight="bold")
+
+    ax.text(CX, 246, "The check runs once,\nbefore the optimizer starts.", ha="center", va="top",
+            fontsize=14.5, color=INK, weight="bold", linespacing=1.3)
+
+    DASH = (0, (4, 3))
+    header(226, "STEP 1 — RUNS ONCE", RIGID)
+    box(200, 20, "the assembled objective", "and the gradient offered for it",
+        RIGID, "#fff1f0", ls=DASH, tfs=12.0)
+    down(CX, 200, 193, RIGID, DASH)
+    box(167, 24, "misFit", "is this the gradient\nof this objective?",
+        RIGID, "#fff1f0", ls=DASH, tfs=14.0)
+    down(CX, 167, 160, RIGID, DASH)
+    box(134, 24, "accepted", "the optimizer\nmay start", COUPLED, "#ddf4ff",
+        x0=L, x1=52.0, tfs=12.5, tcol=COUPLED)
+    box(134, 24, "disqualified", "it may not", RIGID, "#fff1f0",
+        x0=56.0, x1=R, ls=DASH, tfs=12.5, tcol=RIGID)
+    down(32.5, 134, 127, COUPLED)
+
+    header(121, "STEP 2 — EVERY ITERATION", COUPLED)
+    box(100, 15, "design", "twist  ·  stiffness", INK, "#f6f8fa")
+    down(CX, 100, 94)
+    box(79, 15, "aerodynamics", "lifting line", COUPLED, "#ddf4ff")
+    down(36, 78.4, 64.6, COUPLED)
+    ax.text(24.0, 71.5, "loads", ha="center", va="center", fontsize=10.5, color=COUPLED)
+    down(72, 64.6, 78.4, COUPLED)
+    ax.text(84.0, 71.5, "twist", ha="center", va="center", fontsize=10.5, color=COUPLED)
+    box(49, 15, "structure", "torsion beam", COUPLED, "#ddf4ff")
+    down(CX, 49, 43)
+    box(28, 15, "coupled aircraft", "drag + mass at fixed lift", INK, "#f6f8fa")
+    down(CX, 28, 22)
+    box(7, 15, "optimizer", "uses the accepted gradient", INK, "#f6f8fa")
+
+    ax.plot([L, 6, 6, L - 1.4], [14.5, 14.5, 107.5, 107.5], color=INK, lw=2.0, zorder=1)
+    ax.annotate("", (L, 107.5), (L - 1.4, 107.5), zorder=1, arrowprops=dict(
+        arrowstyle="-|>", color=INK, lw=2.0, shrinkA=0, shrinkB=0))
+    ax.text(2.6, 61, "the next wing", rotation=90, ha="center", va="center",
+            fontsize=10.0, color=MUTED)
+
+    fig.savefig(out_png, **SAVE)
+    plt.close(fig)
+
+
 TARGETS = {
     "aeroelastic_hero.png": ("desktop hero", desktop_hero),
     "aeroelastic_hero_mobile.png": ("360 px mobile hero", mobile_hero),
@@ -348,7 +427,9 @@ def render() -> list[Path]:
         fn(sv, p)
         made.append(p)
     architecture(FIG / "architecture.svg", FIG / "architecture.png")
-    made += [FIG / "architecture.svg", FIG / "architecture.png"]
+    architecture_mobile(FIG / "architecture_mobile.png")
+    made += [FIG / "architecture.svg", FIG / "architecture.png",
+             FIG / "architecture_mobile.png"]
     return made
 
 
