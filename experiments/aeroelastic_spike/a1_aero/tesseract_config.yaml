@@ -1,0 +1,14 @@
+# Packaging for `tesseract build experiments/aeroelastic_spike/a1_aero`.
+# The build context is a copytree of THIS directory, so it stays api + config + requirements only.
+# The committed aeroelastic evidence lives one level up and never enters a context.
+name: "aero-a1"
+version: "0.1.0"
+description: "Prandtl lifting line in Glauert Fourier form, differentiated by JAX autodiff. Exposes apply and derivative endpoints; supplies the aerodynamic half of the coupled aeroelastic pair."
+
+build_config:
+  target_platform: "native"
+  # aero_struct.py is the shared coupled model and is COPIED IN rather than duplicated in source.
+  # The API module already probes both the repository path and /app, so the same file serves and
+  # builds unchanged.
+  package_data:
+    - ["../aero_struct.py", "/app/aero_struct.py"]
