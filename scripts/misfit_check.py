@@ -34,6 +34,15 @@ with unreachable services, so a script could not tell a typo from an outage.
 Cost: 6 objective applies per direction + 1 gradient call, printed. The step schedule,
 floor, plateau and verdict rules are the decisive prototype's, imported from its
 harness -- one source of truth (experiments/taylor_probe/run_taylor.py).
+
+KNOWN FALSE NEGATIVE (reproduced 2026-08-06, not patched). The remainder below is FORWARD, so it
+carries the gradient error at order h AND the objective's curvature along the probe at order h^2.
+They cross at h* = 2|e_p| / (C (d.p)^2). If the whole ladder sits above h*, curvature dominates
+every rung, the fit reads order 2, and this returns PASS on a gradient it should reject -- measured
+at an absolute error of 1e-4 with curvature 1e2..1e8, PASS at order 2.0 every time, where a
+two-evaluation CENTRAL difference cancels the curvature term identically and reports the error
+exactly. Fixtures in scripts/test_misfit_check.py::curvature_masking_cases. Changing the stencil
+would mean rerunning every committed qualification record, so the limit is stated here instead.
 """
 from __future__ import annotations
 
