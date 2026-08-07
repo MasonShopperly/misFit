@@ -43,6 +43,19 @@ at an absolute error of 1e-4 with curvature 1e2..1e8, PASS at order 2.0 every ti
 two-evaluation CENTRAL difference cancels the curvature term identically and reports the error
 exactly. Fixtures in scripts/test_misfit_check.py::curvature_masking_cases. Changing the stencil
 would mean rerunning every committed qualification record, so the limit is stated here instead.
+
+Superseded on 2026-08-06. This tool is no longer the check used on the main path. The active route is the platform's own
+`tesseract-runtime check-gradients` against the composed Tesseract `coupled.C1`, with stock
+`scipy.optimize.check_grad` as a two-evaluation second opinion. There are three reasons:
+
+  * it costs more. 12 or 24 objective applies against the native route's 13 for six design
+    components and three endpoints, and against SciPy's 2 for one direction;
+  * its remainder is ONE-SIDED, and the reproduced consequence is a false PASS on a wrong gradient
+    across eight decades of curvature;
+  * it is 318 lines of numerical code this repository does not need to ship.
+
+It is kept unchanged because the committed qualification records were produced by it, and
+changing the stencil would mean rerunning both studies.
 """
 from __future__ import annotations
 

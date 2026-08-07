@@ -299,13 +299,16 @@ def main() -> int:
                                 for r in out.values() if isinstance(r, dict)
                                 and "http_calls" in r),
     }
-    (HERE / "native_composed_check.json").write_text(json.dumps(out, indent=1) + "\n")
+    # The demo runs this live and must leave the working tree clean, so it redirects
+    # the record to scratch and field-compares it against the committed one instead of overwriting.
+    dest = Path(os.environ.get("MISFIT_NATIVE_OUT", HERE / "native_composed_check.json"))
+    dest.write_text(json.dumps(out, indent=1) + "\n")
 
     print(f"\n  verdict: {verdict}")
     print("  matched pairings all passed" if matched_ok else "  a matched pairing FAILED")
     print("  crossed-rigid failed at every point and every endpoint" if crossed_all_fail
           else "  crossed-rigid did NOT fail everywhere -- see the record")
-    print(f"\nwrote {HERE / 'native_composed_check.json'}")
+    print(f"\nwrote {dest}")
     return 0
 
 

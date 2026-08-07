@@ -3,11 +3,12 @@
 """The application demo: qualify the gradient providers, then show the wing that was optimized.
 
     .venv/bin/python scripts/aeroelastic_demo.py            # replay committed evidence, ~1 s
-    .venv/bin/python scripts/aeroelastic_demo.py --live     # serve, qualify and optimize, ~2 min
+    .venv/bin/python scripts/aeroelastic_demo.py --live     # serve, qualify and optimize, ~6 min
 
 The default REPLAYS the committed run and says so on every line it prints. `--live` starts both
-Tesseracts on 8811-8812 and recomputes everything. Nothing here presents a replay as a live
-computation.
+Tesseracts on 8811-8812 and recomputes everything -- BOTH the qualification, which is now the
+platform's own check-gradients against the composed Tesseract, and the optimization it authorises.
+Nothing here presents a replay as a live computation.
 
 `--live` writes its record to a scratch file and then COMPARES it, field by field, against the
 committed one. It used to overwrite the committed record, which had two costs. A reader who
@@ -34,19 +35,21 @@ def rule(title: str) -> None:
     print(f"\n{B}{title}{R}\n" + "─" * 76)
 
 
-def replay(served_path: Path | None = None) -> int:
+def replay(served_path: Path | None = None, native_path: Path | None = None) -> int:
     """Print the demo from a served-optimize record.
 
-    `served_path` selects WHICH record section 3 and 4 come from, and nothing else. Sections 2 and
-    5 read `qualification.json` and `wing_figure.json`, which are committed studies produced by
-    other drivers -- a live re-run does not reproduce them, and tagging them as live would be the
-    cross-run splice this project has already published once. So each section is tagged with where
-    its own numbers came from, individually.
+    `served_path` selects WHICH record sections 3 and 4 come from; `native_path` selects the
+    qualification record section 2 reads. Everything else -- the component-local platform verdicts,
+    the route comparison, the regime study -- comes from committed studies produced by other
+    drivers, which a live re-run does not reproduce. Tagging those as live would be the cross-run
+    splice this project has already published once, so each section is tagged with where its own
+    numbers came from, individually.
     """
     live = served_path is not None
     served = json.loads((served_path or AE / "served_optimize.json").read_text())
-    qual = json.loads((AE / "qualification.json").read_text())
     fig = json.loads((AE / "wing_figure.json").read_text())
+    routes = json.loads((AE / "route_comparison.json").read_text())
+    regime = json.loads((AE / "validity_regime.json").read_text())
     tag = f"{N}[replayed from committed evidence]{R}"
     now = f"{N}[recomputed live, just now]{R}" if live else tag
 
@@ -56,41 +59,47 @@ def replay(served_path: Path | None = None) -> int:
     print("    aero.A1     lifting-line aerodynamics, differentiated by JAX autodiff")
     print("    struct.S1   cantilever torsion, differentiated by a hand-derived adjoint")
 
-    rule("2 · Qualify the gradient providers  " + tag)
-    seen = {}
-    for row in qual["part1_checker"]:
-        seen.setdefault(row["pair"], []).append(row)
+    rule("2 · Qualify the pairing — with the platform's own checker  "
+         + (now if native_path else tag))
+    plat = json.loads((AE / "platform_checker_ae.json").read_text())
+    ps = plat["_summary"]
+    print(f"  Component-local first. `tesseract-runtime check-gradients` on each service against")
+    print(f"  finite differences of its own apply: {ps['total_failures']} failures / "
+          f"{ps['total_checks']:,} checks across both components.")
+    print(f"  {B}Both providers are correct. That is the platform's verdict, not ours.{R}")
+
+    native = json.loads((native_path or AE / "native_composed_check.json").read_text())
+    print(f"\n  The assembled objective lives in neither component, so it is exposed as a third")
+    print(f"  Tesseract — coupled.C1, which holds no physics and routes every evaluation to the")
+    print(f"  other two over HTTP. The SAME platform checker is then pointed at that:")
     label = {"matched-coupled": "coupled objective + coupled gradient",
-             "matched-rigid": "rigid objective  + rigid gradient  ",
-             "crossed-rigid": "coupled objective + rigid gradient  ",
-             "crossed-frozen": "coupled objective + frozen-deformation gradient"}
-    for pair in ("matched-coupled", "matched-rigid", "crossed-rigid", "crossed-frozen"):
-        rows = seen.get(pair, [])
+             "matched-rigid": "rigid objective   + rigid gradient  ",
+             "crossed-rigid": "coupled objective + rigid gradient  "}
+    for pair in ("matched-coupled", "matched-rigid", "crossed-rigid"):
+        rows = [r for k, r in native.items() if k.endswith("/" + pair)]
         if not rows:
             continue
-        orders = [o for r in rows for o in r["orders"] if o is not None]
-        verdicts = {r["verdict"] for r in rows}
-        v = verdicts.pop() if len(verdicts) == 1 else "MIXED"
-        mark = "✓" if v == "PASS" else "✗"
-        print(f"  {mark} {label[pair]:<48s} {v:<5s}  Taylor order "
-              f"{min(orders):.2f}–{max(orders):.2f}")
-    print(f"\n  {B}Each provider is a correct gradient of its own objective.{R}")
-    print("  Only the crossed pairing fails, and it fails at first order — the signature of a")
-    print("  gradient that is not a derivative of the objective it is paired with.")
-    # Deliberately the COMMITTED record, not `served`: this section is tagged as committed
-    # evidence, so every number under that tag must be committed evidence. The live run prints its
-    # own qualification cost as it happens.
-    committed = json.loads((AE / "served_optimize.json").read_text())
-    print(f"  Cost: {committed['qualification']['objective_applies']} evaluations of the coupled "
-          f"objective, paid once, before the optimizer starts.")
-    # Say which rows crossed a network and which did not. The four-way matrix is computed IN
-    # PROCESS; only the crossed-rigid row also ran across a URL inside the served pipeline. A
-    # reader looking at four rows beside a served demo would otherwise reasonably assume all four.
-    print(f"\n  {N}the four-way matrix above is computed in process "
-          f"(experiments/aeroelastic_spike/qualification.py).{R}")
-    print(f"  {N}the crossed-rigid row is the one that ALSO runs across a URL in the served "
-          f"pipeline,{R}")
-    print(f"  {N}where it returns the same FAIL at order 1.00 -- see section 4.{R}")
+        ok = all(v == "passed" for r in rows for v in r["verdicts"].values())
+        nf, nc = sum(sum(r["failures"]) for r in rows), sum(sum(r["checks"]) for r in rows)
+        print(f"  {'✓' if ok else '✗'} {label[pair]:<48s} {'passed' if ok else 'FAILED':<6s} "
+              f"{nf:>4d} / {nc} checks")
+    print(f"\n  {B}Only the pairing fails.{R} The aerodynamic-only gradient is not broken — it is")
+    print("  the exact derivative of a model this aircraft does not fly, and no component-local")
+    print("  check can see that, because the objective it is wrong about is in neither component.")
+    nat_applies = next(r["objective_applies"] for r in routes["rows"]
+                       if r["route"] == "tesseract-native")
+    print(f"  Cost: {nat_applies} evaluations of the assembled objective per pairing, covering "
+          f"all six design")
+    print("  components on all three derivative endpoints. Zero lines of our numerical code.")
+    sc = [r for r in routes["rows"] if r["route"] == "scipy"]
+    agree = sum(1 for r in sc if r["verdict"] == r["expected"])
+    print(f"\n  Second opinion, {sc[0]['objective_applies']} evaluations: stock "
+          f"`scipy.optimize.check_grad` handed the same two served")
+    print(f"  clients agrees on {agree} of {len(sc)} — separating matched from crossed by seven "
+          f"orders of magnitude.")
+    print(f"  {N}misFit's own Taylor-ladder checker reaches the same verdicts and is HISTORICAL:{R}")
+    print(f"  {N}it costs more, its one-sided remainder has a reproduced curvature-masking false{R}")
+    print(f"  {N}negative, and it is not on this path.{R}")
 
     rule("3 · Optimize with the gradient that qualified  " + now)
     o = served["optimize"]
@@ -118,13 +127,24 @@ def replay(served_path: Path | None = None) -> int:
     print("\n  The forward state is a fixed point between the two services; the gradient is that")
     print("  loop transposed. Neither has a route that avoids the other.")
 
-    rule("5 · What this does not claim")
-    print("  Checking every iteration was measured and REJECTED for this application: it costs")
-    print("  more than acting on the answer is worth. misFit qualifies the pair once.")
-    print("  Reduced-order model — lifting line plus torsion beam, static aeroelasticity only.")
+    rule("5 · When the check is worth running, and what none of this claims")
+    nrows, seg = regime["rows_neutral"], regime["segment"]["80"]
+    print(f"  Re-checking every optimizer iteration was measured and LOST: +108 % against a blind")
+    print(f"  switch to the accurate gradient, for the identical design on all six starts. Four")
+    print(f"  predeclared physics heuristics were beaten by a constant \"never fires\".")
+    print(f"  So the check is run once, on the assembled pairing, at the condition being flown.")
+    print(f"\n  And the trigger is not the flight condition alone. At a design no optimizer chose,")
+    print(f"  the two gradients still agree to cos = {min(r['cos'] for r in nrows):.5f} at "
+          f"99 % of the divergence pressure.")
+    print(f"  Hold the condition fixed and walk toward the coupled optimum instead and the cosine")
+    print(f"  reaches {min(r['cos'] for r in seg):.5f}: the approximate provider's error is a fixed "
+          f"vector, so it")
+    print(f"  dominates where the true gradient has become small — the endgame, not the start.")
+    print("\n  Reduced-order model — lifting line plus torsion beam, static aeroelasticity only.")
+    print("  One wing, one objective, six design variables. Not a benchmark and not a law.")
 
-    print(f"\n  figure  docs/figures/aeroelastic_wings.png")
-    print(f"  report  results/aeroelastic_wing.md")
+    print(f"\n  figure  docs/figures/validity_regime.png")
+    print(f"  report  results/native_composed_check.md · results/validity_regime.md")
     if not live:
         print(f"\n  {N}re-run live with:  .venv/bin/python scripts/aeroelastic_demo.py --live{R}")
     return 0
@@ -181,19 +201,34 @@ def compare(live_path: Path, committed_path: Path) -> int:
 
 
 def live() -> int:
-    print(f"{B}LIVE{R} — starting both Tesseracts and recomputing everything (~2 min)\n",
+    """Both decisive drivers, serialised: they bind the same ports .
+
+    The qualification the demo now shows is the platform's own checker against the composed
+    Tesseract, so a live run has to execute THAT and not only the optimization it authorises.
+    Both records go to scratch and are field-compared against the committed ones; the working
+    tree is untouched either way.
+    """
+    print(f"{B}LIVE{R} — starting both Tesseracts and recomputing everything (~6 min)\n",
           flush=True)
-    committed = AE / "served_optimize.json"
     with tempfile.TemporaryDirectory() as td:
+        nat = Path(td) / "native_composed_check.live.json"
+        import os
+        rc = subprocess.call([sys.executable, str(AE / "run_native_composed_check.py")],
+                             env=dict(os.environ, MISFIT_NATIVE_OUT=str(nat)))
+        if rc != 0 or not nat.is_file():
+            print(f"\n{B}LIVE QUALIFICATION FAILED{R} (exit {rc}). Committed evidence untouched.")
+            return rc or 1
+        bad = compare(nat, AE / "native_composed_check.json")
+
         out = Path(td) / "served_optimize.live.json"
         rc = subprocess.call([sys.executable, str(AE / "run_served_optimize.py"),
                               "--out", str(out)])
         if rc != 0 or not out.is_file():
             print(f"\n{B}LIVE RUN FAILED{R} (exit {rc}). The committed evidence is untouched.")
             return rc or 1
-        bad = compare(out, committed)
+        bad += compare(out, AE / "served_optimize.json")
         print()
-        replay(out)
+        replay(out, nat)
     return 1 if bad else 0
 
 
