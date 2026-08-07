@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -50,6 +51,16 @@ sys.path.insert(0, str(ROOT))
 
 EXIT_PASS, EXIT_INTERNAL, EXIT_FAIL, EXIT_INCONCLUSIVE = 0, 1, 2, 3
 EXIT_CONNECT, EXIT_MALFORMED, EXIT_USAGE = 4, 5, 6
+
+# The one place the verdict -> exit mapping lives. It used to be a dict literal inside main(), and
+# the test that "checked" it built a second literal from the same three pairs and compared them to
+# each other -- a tautology that could not fail. A test can only check this by importing it.
+VERDICT_EXIT = {"PASS": EXIT_PASS, "FAIL": EXIT_FAIL, "INCONCLUSIVE": EXIT_INCONCLUSIVE}
+
+# Connect, then read. A checker with no read timeout waits forever on a service that accepted the
+# connection and then hung, which is the failure a served boundary actually produces -- and the
+# documented exit code 4 could never be reached.
+HTTP_TIMEOUT = (5.0, 300.0)
 
 SCHEMA_VERSION = "1.1"
 
@@ -96,7 +107,8 @@ def finite_vector(name: str, value, n: int | None = None) -> np.ndarray:
 
 def build_pair(url_obj: str, url_grad: str):
     from tesseract_core import Tesseract
-    to, tg = Tesseract.from_url(url_obj), Tesseract.from_url(url_grad)
+    to = Tesseract.from_url(url_obj, timeout=HTTP_TIMEOUT)
+    tg = Tesseract.from_url(url_grad, timeout=HTTP_TIMEOUT)
 
     def J(m):
         out = to.apply({"m": np.asarray(m, np.float64)})
@@ -262,6 +274,14 @@ def main() -> int:
         if "Connection" in type(e).__name__ or "Timeout" in type(e).__name__:
             print(f"misfit-check: cannot reach a service: {type(e).__name__}: {e}")
             return EXIT_CONNECT
+        # An error STATUS from a service is the service's problem, not ours. tesseract-core
+        # surfaces it as a bare RuntimeError("Error <code> from Tesseract: ..."), which matches
+        # none of the name tests below, so a 500 used to be reported as "internal error" and
+        # exit 1 -- the checker taking the blame for the component it is checking, and the
+        # documented meaning of exit 5 never being reached.
+        if isinstance(e, RuntimeError) and re.match(r"Error \d{3} from Tesseract", str(e)):
+            print(f"misfit-check: a service returned an error status: {str(e)[:300]}")
+            return EXIT_MALFORMED
         if "Validation" in type(e).__name__ or "HTTP" in type(e).__name__:
             print(f"misfit-check: malformed request/response: "
                   f"{type(e).__name__}: {str(e)[:300]}")
@@ -291,8 +311,7 @@ def main() -> int:
             print(f"misfit-check: the record is not serialisable as standard JSON: {e}")
             return EXIT_INTERNAL
         Path(args.json).write_text(text + "\n")
-    return {"PASS": EXIT_PASS, "FAIL": EXIT_FAIL,
-            "INCONCLUSIVE": EXIT_INCONCLUSIVE}[rec["verdict"]]
+    return VERDICT_EXIT[rec["verdict"]]
 
 
 if __name__ == "__main__":

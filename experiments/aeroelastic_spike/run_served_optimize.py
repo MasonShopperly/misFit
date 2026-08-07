@@ -141,10 +141,17 @@ def main() -> int:
         out["qualification"] = {"verdict": rec["verdict"], "orders": orders,
                                 "objective_applies": rec["objective_applies_total"],
                                 "http": qual_calls}
-        if rec["verdict"] != "FAIL":
-            print("  -> the rigid gradient qualifies; it would be used. (It does not.)")
-        else:
+        # Three-way, not two. `!= "FAIL"` folded INCONCLUSIVE in with PASS and printed "qualifies"
+        # for a run that reached no verdict at all -- the one outcome this project's own tool is
+        # built to report honestly rather than round toward a decision.
+        if rec["verdict"] == "FAIL":
             print("  -> DISQUALIFIED. The optimizer uses the coupled adjoint instead.")
+        elif rec["verdict"] == "PASS":
+            print("  -> the rigid gradient QUALIFIES; it would be used. (On the committed run it "
+                  "does not: the verdict is FAIL.)")
+        else:
+            print(f"  -> {rec['verdict']}: no verdict was reached, so nothing is qualified. "
+                  f"This is not a pass.")
 
         # ---------------------------------------------------------------- step 2: optimize
         print("\nSTEP 2 -- optimize with the qualified gradient, every call across the boundary")

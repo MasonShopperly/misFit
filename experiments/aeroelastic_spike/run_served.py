@@ -107,7 +107,7 @@ _CLIENTS: dict = {}
 def client(url: str):
     """The SDK client, as the rest of this repository uses it: it owns the array encoding."""
     if url not in _CLIENTS:
-        _CLIENTS[url] = Tesseract.from_url(url)
+        _CLIENTS[url] = Tesseract.from_url(url, timeout=(5.0, 300.0))
     return _CLIENTS[url]
 
 
