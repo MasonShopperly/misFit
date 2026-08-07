@@ -76,6 +76,16 @@ def start_server(api: Path, port: int):
         cwd=tempfile.mkdtemp(prefix=f"ae{port}_"))
 
 
+def clean_pycache(api: Path) -> None:
+    """Remove the __pycache__ a served component's import leaves inside its own build context.
+
+    Importing a component leaves one, and `tesseract build` would copy it into the image."""
+    import shutil
+    cache = api.parent / "__pycache__"
+    if cache.is_dir():
+        shutil.rmtree(cache, ignore_errors=True)
+
+
 def wait_healthy(url: str, timeout: float = 240.0):
     t0 = time.time()
     while time.time() - t0 < timeout:
@@ -257,6 +267,9 @@ def main() -> int:
                 p.wait(timeout=10)
             except Exception:
                 p.kill()
+        for _api in (HERE / "a1_aero" / "tesseract_api.py",
+                     HERE / "s1_structure" / "tesseract_api.py"):
+            clean_pycache(_api)
     return 0
 
 

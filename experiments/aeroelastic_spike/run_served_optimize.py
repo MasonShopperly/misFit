@@ -46,7 +46,8 @@ from aero_struct import RHO, Wing                                         # noqa
 from pilot import CL_TARGET, V, W_MASS, refs                              # noqa: E402
 from run_served import (                                                  # noqa: E402
     AERO, CALLS, P_AERO, P_STRUCT, STRUCT, assert_ports_free, call,
-    coupled_adjoint, coupled_forward, served_gradient, start_server, wait_healthy,
+    clean_pycache, coupled_adjoint, coupled_forward, served_gradient, start_server,
+    wait_healthy,
 )
 from scripts.misfit_check import run_check                                # noqa: E402
 
@@ -236,6 +237,9 @@ def main() -> int:
                 p.wait(timeout=10)
             except Exception:
                 p.kill()
+        for _api in (HERE / "a1_aero" / "tesseract_api.py",
+                     HERE / "s1_structure" / "tesseract_api.py"):
+            clean_pycache(_api)
     return 0
 
 

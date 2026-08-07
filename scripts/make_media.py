@@ -226,11 +226,16 @@ def landscape(sv, out: Path, size, dpi, title_fs, big_fs) -> None:
     ax.plot(c["eta"], c["theta_g"] + c["theta_e"], color=COUPLED, lw=2.8)
     ax.plot(c["eta"][k], (c["theta_g"] + c["theta_e"])[k], "o", color=COUPLED, ms=5)
     ax.fill_between(c["eta"], c["theta_g"], c["theta_g"] + c["theta_e"], color=COUPLED, alpha=0.13)
-    ax.annotate("built", (c["eta"][-1], c["theta_g"][-1]), textcoords="offset points",
-                xytext=(-6, -16), fontsize=big_fs * 0.52, color=MUTED, ha="right")
-    ax.annotate("in flight", (c["eta"][-1], (c["theta_g"] + c["theta_e"])[-1]),
-                textcoords="offset points", xytext=(-6, 7), fontsize=big_fs * 0.52,
-                color=COUPLED, ha="right")
+    # Anchored at MID-SPAN, not at the tip. Both labels used to hang off the terminal point: the
+    # blue curve ran straight through the words "in flight" and "built" collided with the tip tick.
+    # This is the most-shared asset in the package and the defect was in the one panel it has.
+    m = len(c["eta"]) // 2
+    ax.annotate("built", (c["eta"][m], c["theta_g"][m]), textcoords="offset points",
+                xytext=(0, -20), fontsize=big_fs * 0.52, color=MUTED, ha="center",
+                weight="bold")
+    ax.annotate("in flight", (c["eta"][m], (c["theta_g"] + c["theta_e"])[m]),
+                textcoords="offset points", xytext=(10, 16), fontsize=big_fs * 0.52,
+                color=COUPLED, ha="left", weight="bold")
     ax.set_xticks([0, 1]); ax.set_xticklabels(["root", "tip"], fontsize=big_fs * 0.5, color=INK)
     ax.set_xlim(-0.03, 1.03)
     ax.set_ylabel("twist (deg)", fontsize=big_fs * 0.48, color=MUTED)
