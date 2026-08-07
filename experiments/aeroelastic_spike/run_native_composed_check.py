@@ -209,6 +209,51 @@ def main() -> int:
             problems.append(f"normalisation disagrees with the committed objective: "
                             f"{d_cdi:.2e}, {d_mass:.2e}")
 
+        # ---- the facade itself, against the monolithic in-process solve, at every point.
+        # Without this the experiment is circular: check-gradients compares C1's derivative
+        # endpoints against finite differences of C1's own apply, so a wrong fixed point or a
+        # wrong transpose would be certified with full confidence and 462/540 would be a
+        # measurement of C1's bugs. This gap was found before the
+        # evidence existed to close it.
+        import jax                                                         # noqa: E402
+        import jax.numpy as jnp                                            # noqa: E402
+        import aero_struct as A                                            # noqa: E402
+        from aero_struct import Wing                                       # noqa: E402
+        from pilot import W_MASS                                           # noqa: E402
+        WING = Wing()
+
+        def mono(xx, solver):
+            _, _, _, cdi, _ = A.solve_trimmed(WING, xx[:3], xx[3:], V, CL_TARGET, solver)
+            return cdi / cdi_ref + W_MASS * A.mass_proxy(WING, xx[3:]) / mass_ref
+
+        facade = {}
+        print("\nTHE FACADE AGAINST THE MONOLITHIC SOLVE -- C1 holds no physics, and this is the")
+        print("proof that what it assembles from A1 and S1 is the same objective and the same")
+        print("gradients the in-process model produces.\n")
+        print(f"{'point':>9} {'J rel':>10} {'coupled grad rel':>18} {'rigid grad rel':>16}")
+        for label, x in points():
+            xa = np.asarray(x, float)
+            j_served, _ = C.objective_value(xa, V, CL_TARGET, cdi_ref, mass_ref, "coupled")
+            j_mono = float(mono(jnp.asarray(xa), A.solve_coupled))
+            gc_s = C.coupled_gradient(xa, V, CL_TARGET, cdi_ref, mass_ref)
+            gr_s = C.rigid_gradient(xa, V, CL_TARGET, cdi_ref, mass_ref)
+            gc_m = np.asarray(jax.grad(lambda z: mono(z, A.solve_coupled))(jnp.asarray(xa)))
+            gr_m = np.asarray(jax.grad(lambda z: mono(z, A.solve_rigid))(jnp.asarray(xa)))
+            rec = {"j_rel": abs(j_served - j_mono) / abs(j_mono),
+                   "coupled_grad_rel": float(np.max(np.abs(gc_s - gc_m))
+                                             / np.max(np.abs(gc_m))),
+                   "rigid_grad_rel": float(np.max(np.abs(gr_s - gr_m))
+                                           / np.max(np.abs(gr_m)))}
+            facade[label] = rec
+            print(f"{label:>9} {rec['j_rel']:>10.2e} {rec['coupled_grad_rel']:>18.2e} "
+                  f"{rec['rigid_grad_rel']:>16.2e}")
+            if max(rec.values()) > 1e-7:
+                problems.append(f"{label}: the facade disagrees with the monolithic solve by "
+                                f"{max(rec.values()):.2e}; the composed check would be measuring "
+                                f"the facade rather than the pairing")
+        print("  every value the platform checker sees is the assembled physics, not an artifact")
+        print("  of the composition -- and the crossed pairing still fails, so it is the PAIRING")
+
         cover = expected_coverage()
         print(f"\nplatform sampling with seed {SEED}: each endpoint draws {MAX_EVALS} indices; "
               f"union per endpoint {[len(c) for c in cover]} of {N_DESIGN}")
@@ -293,6 +338,7 @@ def main() -> int:
         "tesseract_core": __import__("importlib.metadata", fromlist=["version"]
                                      ).version("tesseract-core"),
         "coverage_indices_per_endpoint": cover,
+        "facade_vs_monolithic": facade,
         "matched_all_passed": matched_ok, "crossed_all_failed": crossed_all_fail,
         "total_http_calls": sum(sum(r["http_calls"].get(k, 0) for k in r["http_calls"]
                                     if not k.startswith("_"))

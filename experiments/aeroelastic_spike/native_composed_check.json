@@ -34,7 +34,7 @@
    "struct.S1.vector_jacobian_product": 540
   },
   "http_instances": 2,
-  "wall_s": 24.2,
+  "wall_s": 24.1,
   "failing_indices": {},
   "stderr_tail": []
  },
@@ -73,7 +73,7 @@
    "struct.S1.vector_jacobian_product": 18
   },
   "http_instances": 2,
-  "wall_s": 1.7,
+  "wall_s": 1.8,
   "failing_indices": {},
   "stderr_tail": []
  },
@@ -112,7 +112,7 @@
    "struct.S1.vector_jacobian_product": 18
   },
   "http_instances": 2,
-  "wall_s": 8.9,
+  "wall_s": 9.0,
   "failing_indices": {
    "0": {
     "declared": -1.2233344077983888,
@@ -176,7 +176,7 @@
    "struct.S1.vector_jacobian_product": 1008
   },
   "http_instances": 2,
-  "wall_s": 46.7,
+  "wall_s": 47.6,
   "failing_indices": {},
   "stderr_tail": []
  },
@@ -215,7 +215,7 @@
    "struct.S1.vector_jacobian_product": 18
   },
   "http_instances": 2,
-  "wall_s": 1.8,
+  "wall_s": 1.7,
   "failing_indices": {},
   "stderr_tail": []
  },
@@ -254,7 +254,7 @@
    "struct.S1.vector_jacobian_product": 18
   },
   "http_instances": 2,
-  "wall_s": 16.1,
+  "wall_s": 16.3,
   "failing_indices": {
    "0": {
     "declared": 1.0499812111820654,
@@ -357,7 +357,7 @@
    "struct.S1.vector_jacobian_product": 18
   },
   "http_instances": 2,
-  "wall_s": 1.7,
+  "wall_s": 1.8,
   "failing_indices": {},
   "stderr_tail": []
  },
@@ -396,7 +396,7 @@
    "struct.S1.vector_jacobian_product": 18
   },
   "http_instances": 2,
-  "wall_s": 28.6,
+  "wall_s": 25.9,
   "failing_indices": {
    "0": {
     "declared": 2.951444617849321,
@@ -465,6 +465,23 @@
     5
    ]
   ],
+  "facade_vs_monolithic": {
+   "before-a": {
+    "j_rel": 2.764392599329038e-12,
+    "coupled_grad_rel": 6.0995196180481714e-12,
+    "rigid_grad_rel": 7.150332922238828e-15
+   },
+   "inside-a": {
+    "j_rel": 4.785690554609218e-12,
+    "coupled_grad_rel": 2.917785141887525e-11,
+    "rigid_grad_rel": 8.025470043809601e-14
+   },
+   "design": {
+    "j_rel": 6.99073001501031e-12,
+    "coupled_grad_rel": 1.3827873900333843e-09,
+    "rigid_grad_rel": 1.0833482327885798e-14
+   }
+  },
   "matched_all_passed": true,
   "crossed_all_failed": true,
   "total_http_calls": 81114

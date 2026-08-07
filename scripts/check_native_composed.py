@@ -22,7 +22,7 @@ that can rot, so everything checkable without re-executing is checked here:
     * each recorded rejection is RE-DERIVED under the platform's own criterion
       |a - b| <= atol + rtol|b| from the stored floats, rather than trusted.
 
-SELF-TEST. Ten planted defects, every one of which must produce at least one problem, or this check
+SELF-TEST. Twelve planted defects, every one of which must produce at least one problem, or this check
 fails itself.
 """
 from __future__ import annotations
@@ -120,6 +120,19 @@ def validate(rec: dict, pin: str, opt_x: list[float]) -> list[str]:
         if rec[key].get("x") != rec[f"{rec[key]['point']}/matched-coupled"].get("x"):
             p.append(f"{key}: evaluated at a different design from its own matched control")
 
+    # The composed check compares C1's derivatives against finite differences of C1's OWN apply,
+    # so without this the whole experiment is circular: a wrong fixed point or a wrong transpose
+    # would be certified with confidence and the 462 failures would be measuring C1's bugs.
+    fac = s.get("facade_vs_monolithic")
+    if not isinstance(fac, dict) or set(fac) != set(POINTS):
+        p.append("no facade-vs-monolithic validation for all three points; the composed check "
+                 "cannot be distinguished from a measurement of the facade's own defects")
+    else:
+        for pt, r in fac.items():
+            worst = max(r.values()) if isinstance(r, dict) and r else 1.0
+            if not isinstance(worst, float) or worst > 1e-7:
+                p.append(f"{pt}: facade disagrees with the monolithic solve by {worst!r}")
+
     if s.get("verdict") != "NATIVE_DISCRIMINATES":
         p.append(f"summary verdict {s.get('verdict')!r} != NATIVE_DISCRIMINATES")
     if s.get("matched_all_passed") is not True or s.get("crossed_all_failed") is not True:
@@ -157,6 +170,10 @@ def self_test(rec: dict, pin: str, opt_x: list[float]) -> list[str]:
             lambda r: r["_summary"].update(tesseract_core="9.9.9"),
         "tolerance loosened after the fact":
             lambda r: r["_summary"].update(rtol=0.9),
+        "facade validation dropped":
+            lambda r: r["_summary"].pop("facade_vs_monolithic"),
+        "facade silently disagrees with the monolithic solve":
+            lambda r: r["_summary"]["facade_vs_monolithic"]["design"].update(j_rel=1e-3),
     }
     return [f"SELF-TEST: planted defect not caught: {n}" for n, fn in cases.items() if survives(fn)]
 
@@ -183,7 +200,7 @@ def main() -> int:
                 for r in rec.values() if isinstance(r, dict) and "http_calls" in r)
     print(f"OK: composed-Tesseract record consistent -- 3 points x 3 pairings x 3 endpoints, "
           f"{calls} component HTTP calls, every rejection re-derived under the platform's own "
-          f"criterion, 10 planted defects all caught")
+          f"criterion, 12 planted defects all caught")
     return 0
 
 
