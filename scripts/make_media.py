@@ -216,7 +216,7 @@ def landscape(sv, out: Path, size, dpi, title_fs, big_fs) -> None:
     fig.patch.set_facecolor(PAPER)
     gs = fig.add_gridspec(1, 2, width_ratios=[1.15, 1.0], wspace=0.20,
                           left=0.065, right=0.955, top=0.775, bottom=0.115)
-    fig.suptitle("A wing bends under the air that lifts it —\nand the bending changes the lift",
+    fig.suptitle("A wing twists under the air that lifts it —\nand the twisting changes the lift",
                  fontsize=title_fs, color=INK, weight="bold", y=0.955, linespacing=1.32)
 
     ax = fig.add_subplot(gs[0])

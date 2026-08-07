@@ -16,7 +16,8 @@ COMPLEMENTARITY, not competition:
 
 WHAT A VERDICT MEANS. PASS: along the tested directions at the tested point, the
 supplied directional derivative matches the objective to second order. FAIL: the
-remainder decays at first order -- the analytic signature of a wrong gradient along
+remainder decays at first order -- the analytic signature of a gradient that is not a
+derivative of THIS objective along
 that direction. INCONCLUSIVE: the sweep hit a noise floor or mixed orders; no verdict
 is issued rather than a wrong one. NONE of these is a proof of global gradient
 correctness: the test sees finitely many directions at one point.
