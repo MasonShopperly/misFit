@@ -83,6 +83,14 @@ def replay(served_path: Path | None = None) -> int:
     committed = json.loads((AE / "served_optimize.json").read_text())
     print(f"  Cost: {committed['qualification']['objective_applies']} evaluations of the coupled "
           f"objective, paid once, before the optimizer starts.")
+    # Say which rows crossed a network and which did not. The four-way matrix is computed IN
+    # PROCESS; only the crossed-rigid row also ran across a URL inside the served pipeline. A
+    # reader looking at four rows beside a served demo would otherwise reasonably assume all four.
+    print(f"\n  {N}the four-way matrix above is computed in process "
+          f"(experiments/aeroelastic_spike/qualification.py).{R}")
+    print(f"  {N}the crossed-rigid row is the one that ALSO runs across a URL in the served "
+          f"pipeline,{R}")
+    print(f"  {N}where it returns the same FAIL at order 1.00 -- see section 4.{R}")
 
     rule("3 · Optimize with the gradient that qualified  " + now)
     o = served["optimize"]
