@@ -186,17 +186,29 @@ def desktop_hero(sv, out: Path) -> None:
                                   boxstyle="round,pad=0.012", linewidth=1.2,
                                   edgecolor=GRID, facecolor="#f6f8fa", zorder=0)
     ax3.add_patch(box)
-    ax3.text(0.5, 0.88, "Both simulators are individually correct. Only the pair is wrong.",
+    ax3.text(0.5, 0.90, "Both simulators are individually correct. Only the pair is wrong.",
              transform=ax3.transAxes, fontsize=13.5, color=INK, ha="center", weight="bold")
-    rows = [("air model checked against itself", "passes", "order 2.00", COUPLED),
-            ("structure model checked against itself", "passes", "order 2.00", COUPLED),
-            ("air model's gradient against the coupled aircraft", "FAILS", "order 1.00", RIGID)]
+    # The verdicts are the PLATFORM's, not ours. This panel used to quote our own Taylor orders,
+    # which was the weaker instrument.
+    plat = json.loads((AE / "platform_checker_ae.json").read_text())
+    nat = json.loads((AE / "native_composed_check.json").read_text())
+    crossed = [r for k, r in nat.items() if k.endswith("crossed-rigid")]
+    cf = sum(sum(r["failures"]) for r in crossed)
+    cc = sum(sum(r["checks"]) for r in crossed)
+    ax3.text(0.5, 0.755, "every verdict below from  tesseract-runtime check-gradients",
+             transform=ax3.transAxes, fontsize=10.2, color=MUTED, ha="center")
+    rows = [("air model checked against itself", "passes",
+             f"0 of {sum(plat['aero.A1']['checks']):,} checks", COUPLED),
+            ("structure model checked against itself", "passes",
+             f"0 of {sum(plat['struct.S1']['checks']):,} checks", COUPLED),
+            ("air model's gradient against the coupled aircraft", "FAILS",
+             f"{cf} of {cc} checks", RIGID)]
     for i, (what, verdict, order, col) in enumerate(rows):
-        y = 0.635 - i * 0.175
+        y = 0.585 - i * 0.165
         ax3.text(0.045, y, what, transform=ax3.transAxes, fontsize=11.5, color=INK, va="center")
-        ax3.text(0.685, y, verdict, transform=ax3.transAxes, fontsize=11.5, color=col,
+        ax3.text(0.665, y, verdict, transform=ax3.transAxes, fontsize=11.5, color=col,
                  weight="bold", va="center")
-        ax3.text(0.815, y, order, transform=ax3.transAxes, fontsize=11.5, color=MUTED,
+        ax3.text(0.795, y, order, transform=ax3.transAxes, fontsize=11.5, color=MUTED,
                  va="center")
     ax3.text(0.045, 0.10, f"Ignore that and the wing costs {drag_excess:.0f}% more drag "
              f"and scores {worse:.0f}% worse — while its own model reports success.",
