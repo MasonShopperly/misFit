@@ -140,8 +140,8 @@ def main() -> int:
                  transform=ax3.transAxes, fontsize=9, color=MUTED)
     ax3.set_xlabel("along the straight path from one design to the other", fontsize=10.5,
                    color=MUTED)
-    ax3.set_title(f"its own model scored it {ja_self:.4f} — a tie.  The real aircraft scores it "
-                  f"{ja_true:.4f}, {100 * (ja_true / jb - 1):.0f} % worse",
+    ax3.set_title(f"its own model scored it {ja_self:.4f} — a tie.  The coupled objective scores "
+                  f"it {ja_true:.4f}, {100 * (ja_true / jb - 1):.0f} % worse",
                   fontsize=12, color=INK, pad=8)
     ax3.text(0.985, 0.30, "shaded: no step size helps —\nthe gradient itself must change",
              transform=ax3.transAxes, fontsize=10.5, color=RIGID, ha="right")
