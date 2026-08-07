@@ -413,6 +413,90 @@ def architecture_mobile(out_png: Path) -> None:
     plt.close(fig)
 
 
+# ------------------------------------------------------------------ the two designs, morphing
+def wing_morph(sv, out: Path) -> None:
+    """The one moving picture: the aerodynamic-only wing becoming the coupled one.
+
+    Every frame is a real coupled solve at a real design vector, interpolated along the SAME
+    straight path between the two committed designs that `wing_figure.json` already samples for the
+    descent test. Nothing is re-optimized and nothing is drawn that is not solved: the twist curves,
+    the lift distribution and the induced-drag readout all come from `state(x)` at that frame's x.
+
+    Determinism is the whole reason this is allowed to exist at all
+   : fixed frame count, PillowWriter, no timestamp,
+    and `make_media.py --check` byte-compares it like every other surface. If it ever stops
+    reproducing, the decision's abort condition applies and it is withdrawn rather than argued with.
+    """
+    from matplotlib.animation import FuncAnimation, PillowWriter
+
+    xa = np.asarray(sv["aero_only"]["x"])
+    xc = np.asarray(sv["optimize"]["x"])
+    HOLD, SWEEP = 6, 22
+    ts = ([0.0] * HOLD + list(np.linspace(0.0, 1.0, SWEEP)) + [1.0] * HOLD
+          + list(np.linspace(1.0, 0.0, SWEEP // 2)))
+    frames = [state(xa + t * (xc - xa)) for t in ts]
+    a, c = frames[0], state(xc)
+    tw_lo = min(f["theta_g"].min() for f in frames) - 0.6
+    tw_hi = max((f["theta_g"] + f["theta_e"]).max() for f in frames) + 0.6
+    li_hi = max(f["lift"].max() for f in frames) * 1.08
+    cdi_hi = max(a["cdi"], c["cdi"]) * 1.10
+
+    fig = plt.figure(figsize=(7.2, 3.6), dpi=100)
+    fig.patch.set_facecolor(PAPER)
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.0, 1.0, 0.60], wspace=0.40,
+                          left=0.068, right=0.972, top=0.80, bottom=0.145)
+    ax1, ax2, ax3 = (fig.add_subplot(gs[i]) for i in range(3))
+    title = fig.text(0.5, 0.925, "", ha="center", fontsize=12.5, color=INK, weight="bold")
+
+    def update(i):
+        f, t = frames[i], ts[i]
+        col = RIGID if t < 0.5 else COUPLED
+        for ax in (ax1, ax2, ax3):
+            ax.clear()
+
+        ax1.axhline(0, color=GRID, lw=1)
+        ax1.plot(f["eta"], f["theta_g"], color=MUTED, lw=1.8, ls=(0, (5, 3)))
+        ax1.plot(f["eta"], f["theta_g"] + f["theta_e"], color=col, lw=2.6)
+        ax1.fill_between(f["eta"], f["theta_g"], f["theta_g"] + f["theta_e"],
+                         color=col, alpha=0.14)
+        ax1.set_ylim(tw_lo, tw_hi); ax1.set_xlim(-0.03, 1.03)
+        ax1.set_xticks([0, 1]); ax1.set_xticklabels(["root", "tip"], fontsize=10, color=INK)
+        ax1.set_ylabel("twist  (degrees)", fontsize=10, color=MUTED)
+        ax1.tick_params(axis="y", labelsize=9, colors=MUTED)
+        ax1.set_title("as built, and in flight", fontsize=10.5, color=MUTED, pad=6)
+        despine(ax1)
+
+        ax2.plot(a["eta"], a["lift"], color=RIGID, lw=1.2, alpha=0.35)
+        ax2.plot(c["eta"], c["lift"], color=COUPLED, lw=1.2, alpha=0.35)
+        ax2.plot(f["eta"], f["lift"], color=col, lw=2.6)
+        ax2.set_ylim(0, li_hi); ax2.set_xlim(-0.03, 1.03)
+        ax2.set_xticks([0, 1]); ax2.set_xticklabels(["root", "tip"], fontsize=10, color=INK)
+        ax2.set_ylabel("lift per metre  (N/m)", fontsize=10, color=MUTED)
+        ax2.tick_params(axis="y", labelsize=9, colors=MUTED)
+        ax2.set_title("where the load lands", fontsize=10.5, color=MUTED, pad=6)
+        despine(ax2)
+
+        ax3.bar([0], [f["cdi"]], width=0.5, color=col)
+        ax3.axhline(c["cdi"], color=COUPLED, lw=1.1, ls=(0, (4, 3)))
+        ax3.set_ylim(0, cdi_hi); ax3.set_xlim(-1.0, 1.0)
+        ax3.set_xticks([]); ax3.set_yticks([])
+        ax3.set_title("induced drag", fontsize=10.5, color=MUTED, pad=6)
+        ax3.text(0, f["cdi"] + cdi_hi * 0.035, f"{f['cdi']:.5f}", ha="center", va="bottom",
+                 fontsize=11.5, color=col, weight="bold")
+        despine(ax3, keep=())
+
+        title.set_text("designed by the air simulator alone" if t < 0.5
+                       else "designed by both simulators together")
+        title.set_color(RIGID if t < 0.5 else COUPLED)
+        return ()
+
+    fig.text(0.075, 0.035, "same trimmed lift, same structure  ·  every frame is a coupled solve",
+             fontsize=9, color=MUTED)
+    FuncAnimation(fig, update, frames=len(ts), blit=False).save(
+        str(out), writer=PillowWriter(fps=8))
+    plt.close(fig)
+
+
 TARGETS = {
     "aeroelastic_hero.png": ("desktop hero", desktop_hero),
     "aeroelastic_hero_mobile.png": ("360 px mobile hero", mobile_hero),
@@ -431,10 +515,11 @@ def render() -> list[Path]:
         p = FIG / name
         fn(sv, p)
         made.append(p)
+    wing_morph(sv, FIG / "aeroelastic_morph.gif")
     architecture(FIG / "architecture.svg", FIG / "architecture.png")
     architecture_mobile(FIG / "architecture_mobile.png")
-    made += [FIG / "architecture.svg", FIG / "architecture.png",
-             FIG / "architecture_mobile.png"]
+    made += [FIG / "aeroelastic_morph.gif", FIG / "architecture.svg",
+             FIG / "architecture.png", FIG / "architecture_mobile.png"]
     return made
 
 
