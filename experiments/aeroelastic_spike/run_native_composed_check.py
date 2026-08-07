@@ -1,0 +1,313 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: Apache-2.0
+"""The platform's own checker, asked the cross-component question directly.
+
+The points and settings were fixed before this file existed.
+Binds 8811-8812 and must be serialised against any other driver .
+
+`run_platform_checker_ae.py` runs `tesseract-runtime check-gradients` on aero.A1 and struct.S1 and
+both pass. From that this project concluded that the platform cannot ask whether a derivative
+belongs to the ASSEMBLED objective. That conclusion is about where the boundary was drawn.
+
+Here the boundary is drawn round the composition: coupled.C1 exposes the assembled trimmed
+objective as one Tesseract, holds no physics, and routes every evaluation to A1 and S1 over HTTP.
+The platform's own instrument -- its own central differences, its own tolerance, its own sampling --
+is then pointed at three declared pairings:
+
+    matched-coupled   coupled objective + coupled adjoint     should pass
+    matched-rigid     rigid   objective + rigid gradient      should pass
+    crossed-rigid     coupled objective + RIGID gradient      the question
+
+COVERAGE . The platform samples which design indices to check from its own
+RandomState. That sampling is replicated here and the record is WITHHELD unless all six design
+indices and all three endpoints were covered, in every invocation.
+
+WHEN A RUN IS VOID (fixed before the first run). A matched pairing that fails means the FACADE is wrong, not
+the platform: the run is void and says so rather than being read as a result. Zero HTTP calls to
+either component means the facade answered without asking, and the record is invalid.
+
+    .venv/bin/python experiments/aeroelastic_spike/run_native_composed_check.py
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT))
+
+import numpy as np                                                        # noqa: E402
+
+P_AERO, P_STRUCT = 8811, 8812
+AERO_URL, STRUCT_URL = f"http://127.0.0.1:{P_AERO}", f"http://127.0.0.1:{P_STRUCT}"
+VENV_BIN = ROOT / ".venv" / "bin"
+RUNTIME = VENV_BIN / "tesseract-runtime"
+C1 = HERE / "c1_coupled" / "tesseract_api.py"
+RESULTS = HERE / "served"
+
+# --- everything below was fixed before the composed component existed ----
+SEED = 20260806
+EPS, RTOL, MAX_EVALS = 1e-4, 0.1, 60
+ENDPOINTS = ("jacobian", "jacobian_vector_product", "vector_jacobian_product")
+PAIRINGS = ("matched-coupled", "matched-rigid", "crossed-rigid")
+V, CL_TARGET = 80.0, 0.5
+N_DESIGN = 6
+CEILING_S = 1800.0                       # per invocation; a longer run is stopped
+
+# The first execution of this driver produced these columns with --max-failures at its default of
+# 10 and with a broken HTTP counter, and the coverage guard withheld the record. The counter fix
+# and --max-failures 200 are RECORDING-ONLY changes, and I do not accept that
+# as an assertion: every verdict and count below must reproduce exactly or this driver fails.
+PRIOR_RUN = {
+    "before-a/matched-coupled": ("passed", 0, 180), "before-a/matched-rigid": ("passed", 0, 180),
+    "before-a/crossed-rigid": ("failed", 180, 180),
+    "inside-a/matched-coupled": ("passed", 0, 180), "inside-a/matched-rigid": ("passed", 0, 180),
+    "inside-a/crossed-rigid": ("failed", 180, 180),
+    "design/matched-coupled": ("passed", 0, 180), "design/matched-rigid": ("passed", 0, 180),
+    "design/crossed-rigid": ("failed", 102, 180),
+}
+
+RESULT_RE = re.compile(r"Gradient check for (\w+) (passed|failed)")
+COUNT_RE = re.compile(r"\((\d+) failures / (\d+) checks\)")
+FAILURE_RE = re.compile(r"Index: \((\d+),\)\n\s*\w+ value: ([-\d.e+naif]+)\n"
+                        r"\s*Finite difference value: ([-\d.e+naif]+)")
+ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
+# Reporting only: --max-failures bounds how many failures the CLI ECHOES. It is not passed to
+# check_gradients_ and cannot move a verdict or a count. Proven by re-run: the verdict, failure and
+# check columns are identical to the first run, which used the default of 10 (results/ record).
+MAX_FAILURES = 200
+
+
+def points():
+    """The three frozen points. `design` is read from the committed record, not recomputed."""
+    sv = json.loads((HERE / "served_optimize.json").read_text())
+    return [("before-a", [0.0, 0.5 * np.deg2rad(-1.15), np.deg2rad(-1.15), 0.0, 0.0, 0.0]),
+            ("inside-a", [0.0, 0.5 * np.deg2rad(-5.16), np.deg2rad(-5.16), -0.5, -0.5, -0.5]),
+            ("design", list(np.asarray(sv["optimize"]["x"], float)))]
+
+
+def assert_ports_free(ports):
+    busy = [p for p in ports if socket.socket().connect_ex(("127.0.0.1", int(p))) == 0]
+    if busy:
+        raise SystemExit(f"ports already in use: {busy}. Stop the other driver first.")
+
+
+def start_server(api: Path, port: int):
+    env = dict(os.environ, TESSERACT_API_PATH=str(api))
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    log = open(RESULTS / f"serve_{port}.log", "w")
+    return subprocess.Popen(
+        [str(RUNTIME), "serve", "--host", "127.0.0.1", "--port", str(port)],
+        env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+        cwd=tempfile.mkdtemp(prefix=f"c1{port}_"))
+
+
+def wait_healthy(url: str, timeout: float = 240.0):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            with urllib.request.urlopen(f"{url}/health", timeout=2) as r:
+                if r.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.4)
+    raise RuntimeError(f"{url} never became healthy")
+
+
+def clean_pycache():
+    for d in ("a1_aero", "s1_structure", "c1_coupled"):
+        shutil.rmtree(HERE / d / "__pycache__", ignore_errors=True)
+
+
+def expected_coverage():
+    """Replicate the platform's own index sampling, so coverage is asserted and not assumed.
+
+    check_gradients() builds one RandomState(seed) and each endpoint draws from it in turn;
+    _sample_indices asks for max(1, max_evals * size / total) = MAX_EVALS draws with replacement.
+    """
+    rng = np.random.RandomState(SEED)
+    return [sorted(set(int(i) for i in rng.choice(N_DESIGN, MAX_EVALS))) for _ in ENDPOINTS]
+
+
+def run_check(label, x, pairing, cdi_ref, mass_ref):
+    counts_path = RESULTS / f"c1_counts_{label}_{pairing}.json"
+    counts_path.unlink(missing_ok=True)
+    payload = {"inputs": {"x": list(map(float, x)), "v": V, "cl_target": CL_TARGET,
+                          "cdi_ref": cdi_ref, "mass_ref": mass_ref, "pairing": pairing}}
+    env = dict(os.environ, TESSERACT_API_PATH=str(C1),
+               MISFIT_AERO_URL=AERO_URL, MISFIT_STRUCT_URL=STRUCT_URL,
+               MISFIT_C1_COUNTS=str(counts_path),
+               TESSERACT_RUNTIME_CHECK_GRADIENTS_SHOW_PROGRESS="0")
+    t0 = time.perf_counter()
+    r = subprocess.run([str(RUNTIME), "check-gradients", json.dumps(payload),
+                        "--seed", str(SEED), "--eps", str(EPS), "--rtol", str(RTOL),
+                        "--max-evals", str(MAX_EVALS), "--max-failures", str(MAX_FAILURES)],
+                       cwd=ROOT, env=env, capture_output=True, text=True, timeout=CEILING_S)
+    wall = time.perf_counter() - t0
+    text = ANSI.sub("", r.stdout + r.stderr)
+    verdicts = dict(RESULT_RE.findall(text))
+    counts = COUNT_RE.findall(text)
+    # Sum the per-import instances; see the note in c1_coupled/tesseract_api.py.
+    raw = json.loads(counts_path.read_text()) if counts_path.is_file() else {}
+    calls: dict[str, int] = {}
+    for inst in raw.values():
+        for k, n in inst.items():
+            calls[k] = calls.get(k, 0) + n
+    # Which DESIGN indices the platform rejected, and by how much. A pairing can disagree on some
+    # components and agree on others, and an aggregate verdict hides that.
+    per_index: dict[str, dict] = {}
+    for idx, gv, fv in FAILURE_RE.findall(text):
+        try:
+            per_index[idx] = {"declared": float(gv), "finite_difference": float(fv)}
+        except ValueError:
+            per_index[idx] = {"declared": gv, "finite_difference": fv}
+    return {"exit": r.returncode, "verdicts": verdicts,
+            "failures": [int(a) for a, _ in counts], "checks": [int(b) for _, b in counts],
+            "http_calls": calls, "http_instances": len(raw), "wall_s": round(wall, 1),
+            "failing_indices": {k: per_index[k] for k in sorted(per_index, key=int)},
+            "stderr_tail": text.strip().splitlines()[-3:] if r.returncode not in (0, 1) else []}
+
+
+def main() -> int:
+    assert_ports_free([P_AERO, P_STRUCT])
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    clean_pycache()
+    procs, out, problems = [], {}, []
+    try:
+        procs.append(start_server(HERE / "a1_aero" / "tesseract_api.py", P_AERO))
+        procs.append(start_server(HERE / "s1_structure" / "tesseract_api.py", P_STRUCT))
+        wait_healthy(AERO_URL)
+        wait_healthy(STRUCT_URL)
+
+        # Normalisation constants: taken from the SERVED components, then checked against the
+        # monolithic values every committed result used. If these disagreed, C1 would be scoring a
+        # different objective and every comparison below would be meaningless.
+        os.environ.update(MISFIT_AERO_URL=AERO_URL, MISFIT_STRUCT_URL=STRUCT_URL)
+        sys.path.insert(0, str(HERE / "c1_coupled"))
+        import tesseract_api as C                                          # noqa: E402
+        st = C.trimmed(np.zeros(3), np.zeros(3), V, CL_TARGET, C.coupled_forward)
+        cdi_ref, mass_ref = st["cdi"], st["mass"]
+        from pilot import refs                                             # noqa: E402
+        cdi_mono, mass_mono = refs()
+        d_cdi = abs(cdi_ref - cdi_mono) / cdi_mono
+        d_mass = abs(mass_ref - mass_mono) / mass_mono
+        print(f"normalisation from the served pair: CDi_ref={cdi_ref:.12f}  mass_ref={mass_ref:.12f}")
+        print(f"  vs the monolithic constants every committed result used: "
+              f"rel {d_cdi:.2e} and {d_mass:.2e}")
+        if max(d_cdi, d_mass) > 1e-9:
+            problems.append(f"normalisation disagrees with the committed objective: "
+                            f"{d_cdi:.2e}, {d_mass:.2e}")
+
+        cover = expected_coverage()
+        print(f"\nplatform sampling with seed {SEED}: each endpoint draws {MAX_EVALS} indices; "
+              f"union per endpoint {[len(c) for c in cover]} of {N_DESIGN}")
+        if any(c != list(range(N_DESIGN)) for c in cover):
+            problems.append(f"platform sampling does not cover all {N_DESIGN} design indices: "
+                            f"{cover}")
+
+        print(f"\n{'point':>9} {'pairing':>16} {'exit':>5} "
+              + "  ".join(f"{e[:12]:>12}" for e in ENDPOINTS)
+              + f" {'fail/checks':>13} {'A1':>6} {'S1':>6} {'wall s':>7}")
+        for label, x in points():
+            for pairing in PAIRINGS:
+                rec = run_check(label, x, pairing, cdi_ref, mass_ref)
+                a1 = sum(v for k, v in rec["http_calls"].items() if k.startswith("aero"))
+                s1 = sum(v for k, v in rec["http_calls"].items() if k.startswith("struct"))
+                print(f"{label:>9} {pairing:>16} {rec['exit']:>5} "
+                      + "  ".join(f"{rec['verdicts'].get(e, '?'):>12}" for e in ENDPOINTS)
+                      + f" {sum(rec['failures']):>5}/{sum(rec['checks']):<7} "
+                      f"{a1:>6} {s1:>6} {rec['wall_s']:>7.1f}")
+                if rec["stderr_tail"]:
+                    for line in rec["stderr_tail"]:
+                        print(f"          ! {line}")
+                out[f"{label}/{pairing}"] = {"point": label, "pairing": pairing,
+                                             "x": list(map(float, x)), **rec}
+                if set(rec["verdicts"]) != set(ENDPOINTS):
+                    problems.append(f"{label}/{pairing}: reported {sorted(rec['verdicts'])}, "
+                                    f"expected {list(ENDPOINTS)}")
+                if len(rec["checks"]) != len(ENDPOINTS):
+                    problems.append(f"{label}/{pairing}: {len(rec['checks'])} count lines")
+                if a1 == 0 or s1 == 0:
+                    problems.append(f"{label}/{pairing}: {a1} aero and {s1} struct calls -- the "
+                                    f"facade answered without asking a component")
+                key = f"{label}/{pairing}"
+                want_v, want_f, want_c = PRIOR_RUN[key]
+                got = (set(rec["verdicts"].values()), sum(rec["failures"]), sum(rec["checks"]))
+                if got != ({want_v}, want_f, want_c):
+                    problems.append(f"{key}: does not reproduce the first run "
+                                    f"{(want_v, want_f, want_c)} -- got {got}. The counter fix and "
+                                    f"--max-failures are not recording-only after all.")
+                if rec["failing_indices"]:
+                    fi = rec["failing_indices"]
+                    print("           rejected design indices "
+                          + ", ".join(f"{k}: declared {v['declared']:+.3e} vs central difference "
+                                      f"{v['finite_difference']:+.3e}"
+                                      for k, v in list(fi.items())[:2]))
+                    if len(fi) > 2:
+                        print(f"           and {len(fi) - 2} more: "
+                              + ", ".join(sorted(fi, key=int)[2:]))
+    finally:
+        for p in procs:
+            p.terminate()
+        for p in procs:
+            try:
+                p.wait(timeout=10)
+            except Exception:
+                p.kill()
+        clean_pycache()
+
+    if problems:
+        print("\nCOVERAGE SHORTFALL -- no record written:")
+        for p in problems:
+            print(f"  {p}")
+        return 1
+
+    matched = [r for k, r in out.items() if r["pairing"].startswith("matched")]
+    crossed = [r for k, r in out.items() if r["pairing"] == "crossed-rigid"]
+    matched_ok = all(v == "passed" for r in matched for v in r["verdicts"].values())
+    crossed_all_fail = all(v == "failed" for r in crossed for v in r["verdicts"].values())
+    if not matched_ok:
+        print("\nVOID -- a matched pairing failed. That means the FACADE is")
+        print("wrong, not the platform. The run is recorded and is not a result.")
+    verdict = ("VOID_FACADE" if not matched_ok else
+               "NATIVE_DISCRIMINATES" if crossed_all_fail else
+               "NATIVE_DOES_NOT_DISCRIMINATE" if all(
+                   v == "passed" for r in crossed for v in r["verdicts"].values()) else
+               "MIXED")
+    out["_summary"] = {
+        "verdict": verdict, "seed": SEED, "eps": EPS, "rtol": RTOL, "max_evals": MAX_EVALS,
+        "points": [p for p, _ in points()], "pairings": list(PAIRINGS),
+        "endpoints": list(ENDPOINTS), "v": V, "cl_target": CL_TARGET,
+        "cdi_ref": cdi_ref, "mass_ref": mass_ref,
+        "tesseract_core": __import__("importlib.metadata", fromlist=["version"]
+                                     ).version("tesseract-core"),
+        "coverage_indices_per_endpoint": cover,
+        "matched_all_passed": matched_ok, "crossed_all_failed": crossed_all_fail,
+        "total_http_calls": sum(sum(r["http_calls"].get(k, 0) for k in r["http_calls"]
+                                    if not k.startswith("_"))
+                                for r in out.values() if isinstance(r, dict)
+                                and "http_calls" in r),
+    }
+    (HERE / "native_composed_check.json").write_text(json.dumps(out, indent=1) + "\n")
+
+    print(f"\n  verdict: {verdict}")
+    print("  matched pairings all passed" if matched_ok else "  a matched pairing FAILED")
+    print("  crossed-rigid failed at every point and every endpoint" if crossed_all_fail
+          else "  crossed-rigid did NOT fail everywhere -- see the record")
+    print(f"\nwrote {HERE / 'native_composed_check.json'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,191 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: Apache-2.0
+"""Check that the committed composed-Tesseract record is internally consistent.
+
+WHY THIS EXISTS. The submission's active qualification route is now the platform's own
+`tesseract-runtime check-gradients`, run against `coupled.C1` -- the facade that exposes the
+assembled aeroelastic objective as one Tesseract. Every claim about that route quotes
+`experiments/aeroelastic_spike/native_composed_check.json`, written by a driver that binds ports
+and is deliberately never auto-run . A record nobody re-derives is a record
+that can rot, so everything checkable without re-executing is checked here:
+
+    * coverage -- three points x three pairings x three endpoints, no gaps;
+    * the invocation parameters match the values fixed below;
+    * exit codes, verdicts and failure counts are mutually consistent;
+    * both matched pairings passed everywhere and the crossed pairing failed everywhere, which is
+      the claim; if that ever inverts, this check says so;
+    * every invocation recorded NON-ZERO HTTP calls to BOTH components -- a facade that answered
+      without asking A1 and S1 would have tested nothing, and the first execution of this
+      experiment did exactly that through a broken counter;
+    * the design point is float-equal to the committed optimized design, not approximately;
+    * the recorded tesseract-core version equals the requirements.txt pin;
+    * each recorded rejection is RE-DERIVED under the platform's own criterion
+      |a - b| <= atol + rtol|b| from the stored floats, rather than trusted.
+
+SELF-TEST. Ten planted defects, every one of which must produce at least one problem, or this check
+fails itself.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REC = ROOT / "experiments/aeroelastic_spike/native_composed_check.json"
+OPT = ROOT / "experiments/aeroelastic_spike/served_optimize.json"
+ENDPOINTS = ("jacobian", "jacobian_vector_product", "vector_jacobian_product")
+PAIRINGS = ("matched-coupled", "matched-rigid", "crossed-rigid")
+POINTS = ("before-a", "inside-a", "design")
+# Fixed before the component existed.
+FROZEN = {"seed": 20260806, "eps": 1e-4, "rtol": 0.1, "max_evals": 60}
+ATOL = 1e-8                      # the platform's np.allclose atol, not configurable from the CLI
+N_DESIGN = 6
+
+
+def pinned_runtime_version() -> str | None:
+    for line in (ROOT / "requirements.txt").read_text().splitlines():
+        m = re.match(r"tesseract-core\[runtime\]==(\S+)", line.strip())
+        if m:
+            return m.group(1)
+    return None
+
+
+def validate(rec: dict, pin: str, opt_x: list[float]) -> list[str]:
+    p: list[str] = []
+    s = rec.get("_summary")
+    if not isinstance(s, dict):
+        return ["record has no _summary; it is structurally incomplete"]
+
+    for k, want in FROZEN.items():
+        if s.get(k) != want:
+            p.append(f"parameter {k}={s.get(k)!r} != the expected {want!r}")
+    if s.get("tesseract_core") != pin:
+        p.append(f"recorded tesseract-core {s.get('tesseract_core')!r} != requirements pin {pin!r}")
+    if s.get("coverage_indices_per_endpoint") != [list(range(N_DESIGN))] * len(ENDPOINTS):
+        p.append("the platform's sampling did not cover all six design indices on every endpoint")
+
+    keys = {f"{pt}/{pr}" for pt in POINTS for pr in PAIRINGS}
+    missing = sorted(keys - set(rec))
+    if missing:
+        p.append(f"missing invocations: {missing}")
+
+    for key in sorted(keys & set(rec)):
+        r = rec[key]
+        v = r.get("verdicts", {})
+        if set(v) != set(ENDPOINTS):
+            p.append(f"{key}: endpoints {sorted(v)} != all three")
+            continue
+        nf, nc = sum(r.get("failures", [])), sum(r.get("checks", []))
+        if nc != FROZEN["max_evals"] * len(ENDPOINTS):
+            p.append(f"{key}: {nc} checks != {FROZEN['max_evals']} x {len(ENDPOINTS)}")
+        all_pass = all(x == "passed" for x in v.values())
+        if all_pass is not (nf == 0):
+            p.append(f"{key}: verdicts {sorted(set(v.values()))} inconsistent with {nf} failures")
+        if r.get("exit") != (0 if all_pass else 1):
+            p.append(f"{key}: exit {r.get('exit')!r} inconsistent with verdicts")
+        a1 = sum(n for k, n in r.get("http_calls", {}).items() if k.startswith("aero"))
+        s1 = sum(n for k, n in r.get("http_calls", {}).items() if k.startswith("struct"))
+        if a1 == 0 or s1 == 0:
+            p.append(f"{key}: {a1} aero and {s1} struct calls -- the facade answered without "
+                     f"asking a component, so nothing about composition was tested")
+        want_pass = not key.endswith("crossed-rigid")
+        if all_pass is not want_pass:
+            p.append(f"{key}: {'passed' if all_pass else 'failed'}, but the committed claim is "
+                     f"that matched pairings pass and the crossed pairing fails")
+        # Re-derive each recorded rejection under the platform's own criterion.
+        fi = r.get("failing_indices", {})
+        if want_pass and fi:
+            p.append(f"{key}: a passing pairing recorded {len(fi)} rejected indices")
+        for idx, d in fi.items():
+            if not idx.isdigit() or not 0 <= int(idx) < N_DESIGN:
+                p.append(f"{key}: rejected index {idx!r} is not a design index")
+                continue
+            a, b = d.get("declared"), d.get("finite_difference")
+            if not isinstance(a, float) or not isinstance(b, float):
+                p.append(f"{key}[{idx}]: non-numeric rejection record")
+                continue
+            if abs(a - b) <= ATOL + FROZEN["rtol"] * abs(b):
+                p.append(f"{key}[{idx}]: recorded as rejected, but {a:.6e} vs {b:.6e} SATISFIES "
+                         f"the platform's own |a-b| <= atol + rtol|b|")
+        if not want_pass and not fi:
+            p.append(f"{key}: failed but recorded no rejected index; the failure is unsupported")
+
+    d = rec.get("design/matched-coupled", {}).get("x")
+    if d != opt_x:
+        p.append("the 'design' point is not float-equal to the committed optimized design")
+    for key in sorted(keys & set(rec)):
+        if rec[key].get("x") != rec[f"{rec[key]['point']}/matched-coupled"].get("x"):
+            p.append(f"{key}: evaluated at a different design from its own matched control")
+
+    if s.get("verdict") != "NATIVE_DISCRIMINATES":
+        p.append(f"summary verdict {s.get('verdict')!r} != NATIVE_DISCRIMINATES")
+    if s.get("matched_all_passed") is not True or s.get("crossed_all_failed") is not True:
+        p.append("summary booleans disagree with the claim the documents make")
+    return p
+
+
+def self_test(rec: dict, pin: str, opt_x: list[float]) -> list[str]:
+    def survives(fn) -> bool:
+        r = copy.deepcopy(rec)
+        fn(r)
+        return not validate(r, pin, opt_x)
+
+    cases = {
+        "crossed pairing silently flipped to passing":
+            lambda r: r["design/crossed-rigid"]["verdicts"].update(
+                {e: "passed" for e in ENDPOINTS}),
+        "matched pairing failure hidden":
+            lambda r: r["before-a/matched-coupled"]["verdicts"].update(jacobian="failed"),
+        "HTTP calls zeroed -- facade answered alone":
+            lambda r: r["inside-a/crossed-rigid"].update(http_calls={}),
+        "struct.S1 never asked":
+            lambda r: r["design/matched-coupled"].update(
+                http_calls={"aero.A1.apply": 10, "_total": 10}),
+        "an endpoint dropped from the record":
+            lambda r: r["inside-a/matched-rigid"]["verdicts"].pop("jacobian"),
+        "failure count edited without the verdict":
+            lambda r: r["before-a/crossed-rigid"].update(failures=[0, 0, 0]),
+        "a rejection that does not violate the criterion":
+            lambda r: r["before-a/crossed-rigid"]["failing_indices"]["0"].update(
+                declared=1.0, finite_difference=1.0),
+        "design point moved off the committed optimum":
+            lambda r: r["design/matched-coupled"]["x"].__setitem__(0, 0.123),
+        "tesseract-core version drifted from the pin":
+            lambda r: r["_summary"].update(tesseract_core="9.9.9"),
+        "tolerance loosened after the fact":
+            lambda r: r["_summary"].update(rtol=0.9),
+    }
+    return [f"SELF-TEST: planted defect not caught: {n}" for n, fn in cases.items() if survives(fn)]
+
+
+def main() -> int:
+    pin = pinned_runtime_version()
+    if pin is None:
+        print("FAIL: no tesseract-core pin in requirements.txt")
+        return 1
+    for f in (REC, OPT):
+        if not f.is_file():
+            print(f"FAIL: missing {f.relative_to(ROOT)}")
+            return 1
+    rec = json.loads(REC.read_text())
+    opt_x = [float(v) for v in json.loads(OPT.read_text())["optimize"]["x"]]
+
+    problems = validate(rec, pin, opt_x) + self_test(rec, pin, opt_x)
+    if problems:
+        print(f"FAIL: {len(problems)} problem(s) with the composed-Tesseract record")
+        for pr in problems:
+            print(f"  {pr}")
+        return 1
+    calls = sum(sum(n for k, n in r["http_calls"].items() if not k.startswith("_"))
+                for r in rec.values() if isinstance(r, dict) and "http_calls" in r)
+    print(f"OK: composed-Tesseract record consistent -- 3 points x 3 pairings x 3 endpoints, "
+          f"{calls} component HTTP calls, every rejection re-derived under the platform's own "
+          f"criterion, 10 planted defects all caught")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
