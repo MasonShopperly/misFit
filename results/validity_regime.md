@@ -112,3 +112,64 @@ would not have fired either, because at a generic design the provider passes at 
 What the evidence supports is a check on the **assembled pairing at the design point being flown**,
 repeated when the provider, the objective, the coupling or the operating condition materially
 changes — which is what the composed-Tesseract route costs 13 objective evaluations to do, once.
+
+---
+
+## 7. Appended 2026-08-07 — the two factors are one ratio, and it is Carter's
+
+A search of the earlier literature undid the reframed claim and made one correction
+that simplifies §4 rather than weakening it. **The two ingredients are the numerator and the
+denominator of a single quantity this project was already computing and not reporting:**
+
+```
+    e = g_cheap - g_true        rel = ||e|| / ||g_true||
+    rel < 1   =>   g_cheap . g_true  >=  ||g_true||^2 - ||e|| ||g_true||  >  0
+```
+
+— two lines, and the cheap gradient is still a descent direction. That is the relative-gradient-error
+condition of **Carter, *SIAM J. Numer. Anal.* 28(1):251–265 (1991)**, already in this
+project's source ledger for a different purpose. Coupling grows `‖e‖`; proximity to the coupled
+optimum shrinks `‖g_true‖`. One ratio, two ways to move it.
+
+It predicts both controls exactly, from the committed record:
+
+| | max relative error over the sweep | sign change |
+|---|---|---|
+| **generic design** | **0.7525** — never reaches 1 | **none**, and no step ever increased the objective |
+| committed optimized design | 34.68 at the design condition | yes, between `q/q_D` 0.747 and 0.843 |
+
+At the committed design the ratio first exceeds 1 at `q/q_D` = **0.4932**, well before descent is
+actually lost at 0.747 — as it must, since `rel < 1` is *sufficient* and not necessary.
+
+`sweep_speed.py:75` and `validity_regime.py` have both computed `rel_norm_diff` since they were
+written. Every write-up reported the cosine instead. The cosine is the more dramatic number and the
+ratio is the one with a theorem attached.
+
+**What this result is.** The regime result is a *measurement* of where a
+known sufficient condition fails on one wing, not a discovery about coupled systems. It is reported
+that way from here on, with the mechanism credited: aileron reversal for the physics
+(**NACA 799, 1944; NACA 1024, 1951**), the global sensitivity equations for
+component-versus-system derivatives (**Sobieszczanski-Sobieski, *AIAA J.* 28(1):153–160, 1990**), and Carter for the condition itself.
+
+## 8. Appended 2026-08-07 — the comparator study, scored properly
+
+Accuracy against a **10.73 %** base rate flatters every predictor.
+Rescored by Matthews correlation from the counts the study already stored, the negative result gets
+stronger, not weaker:
+
+| comparator | accuracy | **MCC** | precision | recall |
+|---|---|---|---|---|
+| dynamic-pressure ratio | 0.7785 | **0.1035** | 0.1765 | 0.2903 |
+| maximum elastic twist | 0.6990 | 0.0854 | 0.1500 | 0.3871 |
+| load redistribution | 0.7128 | 0.0389 | 0.1286 | 0.2903 |
+| **twist cancellation ratio** | 0.3010 | **−0.2477** | 0.0524 | 0.3226 |
+
+Four thresholds predeclared from stated physical sources, none reaching MCC 0.11 on 289 designs,
+and **the one predeclared from this project's own mechanism account is anti-correlated** — worse
+than chance.
+
+§7 says why, and it is not a failure of imagination. Every one of the four is a function of
+operating-point state alone, and the governing quantity has `‖g_true‖` in its denominator — a
+design-space quantity no operating-point heuristic can see. The predictor that would work needs the
+coupled gradient you were trying to avoid computing. That is the argument for a derivative-level
+check at the composition boundary, and it is the one thing in this study that held up unchanged.
