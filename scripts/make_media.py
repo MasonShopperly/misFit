@@ -533,8 +533,8 @@ def validity_regime(sv, out: Path) -> None:
     fig.patch.set_facecolor(PAPER)
     gs = fig.add_gridspec(1, 2, width_ratios=[1.15, 1.0], wspace=0.22,
                           left=0.062, right=0.975, top=0.80, bottom=0.145)
-    fig.suptitle("The same wing, the same two derivative providers, and two different reasons "
-                 "the advice inverts", fontsize=13.5, color=INK, weight="bold", y=0.955)
+    fig.suptitle("Neither factor alone inverts the cheap gradient's advice — the boundary needs "
+                 "both", fontsize=13.5, color=INK, weight="bold", y=0.955)
 
     def bands(ax, x0, x1, label=False):
         ax.axhspan(0.0, 1.05, color=COUPLED, alpha=0.045)
