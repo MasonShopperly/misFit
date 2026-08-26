@@ -313,9 +313,12 @@ def architecture(out_svg: Path, out_png: Path) -> None:
             "torsion beam\nadjoint derived by hand", COUPLED, "#ddf4ff")
         box(71, 26, 26, 15, "coupled objective",
             "drag + structural mass\nat fixed trimmed lift", INK, "#f6f8fa")
-        box(24, 3, 46, 13, "coupled.C1  +  check-gradients",
+        # Three short lines, not two long ones: the second line used to run 60 characters and
+        # overflowed the box's right edge in the rasterised PNG the README embeds.
+        box(24, 2, 46, 15, "coupled.C1  +  check-gradients",
             "the assembled objective as a third Tesseract,\n"
-            "checked by the PLATFORM's own tool. ONCE, BEFORE THE OPTIMIZER", RIGID, "#fff1f0")
+            "checked by the platform's own tool —\n"
+            "once, before the optimizer starts", RIGID, "#fff1f0")
 
         arrow(70.4, 53, 29.6, 53)
         tag(50, 56.2, "proposes the next wing")

@@ -3,7 +3,7 @@
 """The application demo: qualify the gradient providers, then show the wing that was optimized.
 
     .venv/bin/python scripts/aeroelastic_demo.py            # replay committed evidence, ~1 s
-    .venv/bin/python scripts/aeroelastic_demo.py --live     # serve, qualify and optimize, ~6 min
+    .venv/bin/python scripts/aeroelastic_demo.py --live     # serve, qualify and optimize, ~18 min
 
 The default REPLAYS the committed run and says so on every line it prints. `--live` starts both
 Tesseracts on 8811-8812 and recomputes everything -- BOTH the qualification, which is now the
@@ -208,7 +208,7 @@ def live() -> int:
     Both records go to scratch and are field-compared against the committed ones; the working
     tree is untouched either way.
     """
-    print(f"{B}LIVE{R} — starting both Tesseracts and recomputing everything (~6 min)\n",
+    print(f"{B}LIVE{R} — starting both Tesseracts and recomputing everything (~18 min on 16 cores; the composed check is most of it)\n",
           flush=True)
     with tempfile.TemporaryDirectory() as td:
         nat = Path(td) / "native_composed_check.live.json"
