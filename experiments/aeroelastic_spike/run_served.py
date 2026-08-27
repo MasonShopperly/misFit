@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The vertical slice: two Tesseracts over HTTP, coupled forward AND coupled backward.
 
-Binds 8811-8812 and must be serialised against any other driver .
+Binds 8811-8812 and must be serialised against any other driver.
 
 FORWARD, a partitioned fixed point. Neither component can produce the coupled state:
 

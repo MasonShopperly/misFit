@@ -4,6 +4,8 @@ The submission's primary application. Two served Tesseracts hold the two halves 
 aeroelastic problem; a cross-component check qualifies the gradient providers once; the verified
 coupled gradient then tailors the wing.
 
+Every number below is recomputed by the scripts named at the foot of this report.
+
 ## Model
 
 Prandtl lifting line in Glauert's Fourier form, coupled to a linear finite-element cantilever
@@ -144,10 +146,11 @@ L-BFGS-B with box bounds, every objective and gradient crossing the service boun
 - **No novelty is claimed for the aerostructural solver.** OpenAeroStruct and MACH-Aero already do
   coupled aerostructural optimisation with analytic coupled adjoints.
 - **No container image was built.** Components are served process-level via `tesseract-runtime`.
-  - **Update, 2026-08-09.** Both headline components now build with `tesseract build`, serve as containers with the port
-    published, and return values matching the source they were built from at exactly zero relative
-    error over six checks. Still true: the
-    demo path serves process-level, the four-component build path has never run end to end, and no image has been pushed anywhere.
+  - **Update, 2026-08-09.** Both headline components now build with
+    `tesseract build`, serve as containers with the port published, and return values matching the
+    source they were built from at exactly zero relative error over six checks. Still true: the
+    demo path serves process-level, the four-component build path has never run end to
+    end, and no image has been pushed anywhere.
 
 ## Reproduce
 

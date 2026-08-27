@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The adopted vertical: qualify the provider once, then optimize across the served boundary.
 
-Binds 8811-8812 and must be serialised against any other driver .
+Binds 8811-8812 and must be serialised against any other driver.
 
 The baseline
 matrix showed per-iteration arbitration loses to a blind schedule under both premises; the

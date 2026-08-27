@@ -3,7 +3,7 @@
 """The platform's own checker, asked the cross-component question directly.
 
 The points and settings were fixed before this file existed.
-Binds 8811-8812 and must be serialised against any other driver .
+Binds 8811-8812 and must be serialised against any other driver.
 
 `run_platform_checker_ae.py` runs `tesseract-runtime check-gradients` on aero.A1 and struct.S1 and
 both pass. From that this project concluded that the platform cannot ask whether a derivative
@@ -18,7 +18,7 @@ is then pointed at three declared pairings:
     matched-rigid     rigid   objective + rigid gradient      should pass
     crossed-rigid     coupled objective + RIGID gradient      the question
 
-COVERAGE . The platform samples which design indices to check from its own
+COVERAGE. The platform samples which design indices to check from its own
 RandomState. That sampling is replicated here and the record is WITHHELD unless all six design
 indices and all three endpoints were covered, in every invocation.
 
@@ -67,8 +67,7 @@ CEILING_S = 1800.0                       # per invocation; a longer run is stopp
 
 # The first execution of this driver produced these columns with --max-failures at its default of
 # 10 and with a broken HTTP counter, and the coverage guard withheld the record. The counter fix
-# and --max-failures 200 are RECORDING-ONLY changes, and I do not accept that
-# as an assertion: every verdict and count below must reproduce exactly or this driver fails.
+# and --max-failures 200 are RECORDING-ONLY changes, and that is not taken on trust: every verdict and count below must reproduce exactly or this driver fails.
 PRIOR_RUN = {
     "before-a/matched-coupled": ("passed", 0, 180), "before-a/matched-rigid": ("passed", 0, 180),
     "before-a/crossed-rigid": ("failed", 180, 180),

@@ -10,7 +10,11 @@ labels, its legend and the dashed-versus-solid distinction that carries its argu
 hero is a separate two-panel composition with direct labels, markers as well as colour, and explicit
 root/tip text.
 
-Every plotted number is read from the committed record it belongs to, never retyped.
+Every plotted number is read from the committed record it belongs to, never retyped, and
+`--check` re-renders and compares, so a figure cannot drift from the data it was drawn from. It
+reports which surfaces are not byte-reproducible rather than failing on them; if a binding is missing, or a figure is drawn from a
+different experiment than its headline, or if the root/tip orientation is reversed -- the three
+defects that actually occurred here.
 """
 from __future__ import annotations
 
@@ -438,7 +442,7 @@ def wing_morph(sv, out: Path) -> None:
     the lift distribution and the induced-drag readout all come from `state(x)` at that frame's x.
 
     Determinism is the whole reason this is allowed to exist at all
-   : fixed frame count, PillowWriter, no timestamp,
+    (fixed by the plan): fixed frame count, PillowWriter, no timestamp,
     and `make_media.py --check` byte-compares it like every other surface. If it ever stops
     reproducing, the decision's abort condition applies and it is withdrawn rather than argued with.
     """

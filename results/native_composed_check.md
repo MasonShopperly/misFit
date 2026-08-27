@@ -118,6 +118,5 @@ instance's totals. By the rule set beforehand — a facade that answers without 
 tested nothing — the coverage guard withheld the record rather than publishing nine invocations at
 zero calls.
 
-The counter fix and the raised `--max-failures` are recording-only changes, and I do
-not accept that as an assertion. The driver now carries the first run's nine (verdict, failures,
+The counter fix and the raised `--max-failures` are recording-only changes, and that is not taken on trust. The driver now carries the first run's nine (verdict, failures,
 checks) triples as `PRIOR_RUN` and **fails if any of them fails to reproduce**. They all reproduced.

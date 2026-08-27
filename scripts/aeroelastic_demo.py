@@ -201,7 +201,7 @@ def compare(live_path: Path, committed_path: Path) -> int:
 
 
 def live() -> int:
-    """Both decisive drivers, serialised: they bind the same ports .
+    """Both decisive drivers, serialised: they bind the same ports.
 
     The qualification the demo now shows is the platform's own checker against the composed
     Tesseract, so a live run has to execute THAT and not only the optimization it authorises.

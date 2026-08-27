@@ -5,9 +5,7 @@
 WHAT IT DETECTS. Two services can each be internally consistent -- each passing the
 official per-component `tesseract-runtime check-gradients` -- while the gradient one
 serves is not the derivative of the objective the other serves. This tool tests that
-CROSS-component relationship, URL-only, using the Taylor-remainder order sweep whose
-decisive prototype matrix is committed in results/taylor_remainder_prototype.md
-(correct pair -> order ~2 PASS; wrong-gradient pair -> order 1.0 FAIL; noise -> withheld).
+CROSS-component relationship, URL-only, using the Taylor-remainder order sweep (correct pair -> order ~2 PASS; wrong-gradient pair -> order 1.0 FAIL; noise -> withheld).
 
 COMPLEMENTARITY, not competition:
   1. `tesseract-runtime check-gradients` verifies each component against ITSELF;
@@ -41,7 +39,7 @@ They cross at h* = 2|e_p| / (C (d.p)^2). If the whole ladder sits above h*, curv
 every rung, the fit reads order 2, and this returns PASS on a gradient it should reject -- measured
 at an absolute error of 1e-4 with curvature 1e2..1e8, PASS at order 2.0 every time, where a
 two-evaluation CENTRAL difference cancels the curvature term identically and reports the error
-exactly. Fixtures in scripts/test_misfit_check.py::curvature_masking_cases. Changing the stencil
+exactly. Changing the stencil
 would mean rerunning every committed qualification record, so the limit is stated here instead.
 
 Superseded on 2026-08-06. This tool is no longer the check used on the main path. The active route is the platform's own

@@ -177,7 +177,11 @@ def main() -> int:
           f"q/q_D {a['q_over_qd']:.3f}")
     print(f"  coupled         : CDi {c['cdi']:.6f}  structure {c['mass']:.4f}  "
           f"q/q_D {c['q_over_qd']:.3f}")
-    print(f"  coupled design is {a['mass'] / c['mass']:.2f}x lighter for the same trimmed lift")
+    # Not "Nx lighter": that wording is misleading. Both arms end at the same stiffness bound, so the
+    # mass proxy is identical by construction and the ratio is 1.00. Printing it as a ratio kept
+    # reviving a withdrawn claim in a reproduction command's own stdout.
+    print(f"  structure mass proxy: identical to {a['mass'] / c['mass']:.2f}x — both arms end at "
+          f"the same stiffness bound, so no mass advantage is claimed for either")
     print(f"  r_hat below eta_1 on {100 * bad.mean():.1f} % of the path; "
           f"min {r.min():.3f}, min cos {cos.min():.3f}")
     return 0
