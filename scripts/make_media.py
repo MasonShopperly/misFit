@@ -2,19 +2,37 @@
 # SPDX-License-Identifier: Apache-2.0
 """Every public visual, rendered from committed evidence by one command.
 
-    .venv/bin/python scripts/make_media.py            # render all surfaces
-    .venv/bin/python scripts/make_media.py --check    # re-render and require byte-identical output
+    .venv/bin/python scripts/make_media.py            # render every published surface
+    .venv/bin/python scripts/make_media.py --extra    # also the unpublished social card and slate
 
 Surfaces are DESIGNED, not scaled. A three-panel desktop figure shrunk to a phone loses its axis
 labels, its legend and the dashed-versus-solid distinction that carries its argument, so the mobile
 hero is a separate two-panel composition with direct labels, markers as well as colour, and explicit
 root/tip text.
 
-Every plotted number is read from the committed record it belongs to, never retyped, and
-`--check` re-renders and compares, so a figure cannot drift from the data it was drawn from. It
-reports which surfaces are not byte-reproducible rather than failing on them; if a binding is missing, or a figure is drawn from a
-different experiment than its headline, or if the root/tip orientation is reversed -- the three
-defects that actually occurred here.
+Every plotted number is read from the committed record it belongs to and never retyped.
+
+`--check` IS A DEVELOPER CHECK AND IS NOT PART OF THE DOCUMENTED REPRODUCTION ROUTE, which is why
+the usage lines above omit it. It re-renders every surface and requires the bytes to be identical to
+what is committed, and on a clone with nothing wrong with it, three are not:
+
+    aeroelastic_hero.png          43 px of 1.3 M differ, by 1 intensity level
+    aeroelastic_hero_mobile.png    6 px of 223 k differ, by 1 intensity level
+    aeroelastic_morph.gif      6,612 px of 8.3 M differ, by up to 51 intensity levels
+
+What that measures is the rendering environment, not the code. Three consecutive renders on one
+machine produced byte-identical output on all seven surfaces; the difference is between this machine
+and the one the committed figures were rendered on. The PNG differences are anti-alias rounding. The
+GIF's are not: it is palettized, its 256-entry palette is itself re-derived on each render, and a
+sub-level change in the source raster can move a pixel to a palette entry far away in intensity --
+hence a 51-level pixel in an animation no viewer can tell from the committed one.
+
+That tail is why this stays a strict byte comparison rather than growing an equivalence tolerance. A
+threshold loose enough to pass the GIF is loose enough to pass a real rendering fault, and byte
+comparison is what caught the three defects that actually occurred here: a missing binding, a figure
+drawn from a different experiment than its headline, and a reversed root/tip orientation. So
+`--check` exits 1 off its home environment, and is documented that way rather than relaxed until it
+passes.
 """
 from __future__ import annotations
 
@@ -598,6 +616,12 @@ TARGETS = {
     "validity_regime.png": ("gradient alignment, two factors", validity_regime),
     "aeroelastic_hero.png": ("desktop hero", desktop_hero),
     "aeroelastic_hero_mobile.png": ("360 px mobile hero", mobile_hero),
+}
+
+# A social card and a video slate. They are promotion rather than evidence, this repository does not
+# publish them, and the default run does not write them: regenerating the figures should leave the
+# clone as it was found instead of dropping two files the reader has no use for.
+EXTRA_TARGETS = {
     "aeroelastic_card.png": ("landscape 1200x627",
                                  lambda sv, o: landscape(sv, o, (12.0, 6.27), 100, 19, 22)),
     "aeroelastic_slate_16x9.png": ("video-safe 16:9 1920x1080",
@@ -605,11 +629,16 @@ TARGETS = {
 }
 
 
-def render() -> list[Path]:
+# The three surfaces measured as not byte-reproducible on a healthy clone; see the module
+# docstring for the per-surface pixel counts. Named so `--check` can separate them from a fourth.
+KNOWN_DRIFT = {"aeroelastic_hero.png", "aeroelastic_hero_mobile.png", "aeroelastic_morph.gif"}
+
+
+def render(extra: bool = False) -> list[Path]:
     FIG.mkdir(parents=True, exist_ok=True)
     sv = served()
     made = []
-    for name, (_, fn) in TARGETS.items():
+    for name, (_, fn) in ({**TARGETS, **EXTRA_TARGETS} if extra else TARGETS).items():
         p = FIG / name
         fn(sv, p)
         made.append(p)
@@ -624,12 +653,17 @@ def render() -> list[Path]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true",
-                    help="re-render and require every output byte-identical")
+                    help="developer check: re-render and require every output byte-identical to "
+                         "what is committed. Exits 1 anywhere but the environment those files "
+                         "were rendered on; see the module docstring for the measured drift")
+    ap.add_argument("--extra", action="store_true",
+                    help="also render the social card and the video slate, which this repository "
+                         "does not publish")
     args = ap.parse_args()
 
     before = {p: hashlib.sha256(p.read_bytes()).hexdigest()
               for p in FIG.glob("*") if p.is_file()} if args.check else {}
-    made = render()
+    made = render(extra=args.extra)
     bad = []
     for p in made:
         h = hashlib.sha256(p.read_bytes()).hexdigest()
@@ -643,7 +677,14 @@ def main() -> int:
             bad.append(p.name)
     if args.check:
         if bad:
-            print(f"\nNOT DETERMINISTIC: {bad}")
+            # Still exit 1: the comparison is not relaxed to make a healthy clone pass. But name
+            # which surfaces are the known rasterization drift, so a developer reading this can
+            # tell the expected three from a fourth that would be a real change.
+            print(f"\nNOT BYTE-REPRODUCIBLE: {bad}")
+            print(f"  known drift, expected:  {sorted(KNOWN_DRIFT)}")
+            unexpected = sorted(set(bad) - KNOWN_DRIFT)
+            print(f"  UNEXPECTED:             {unexpected}" if unexpected else
+                  "  no unexpected surface; this exit 1 is the documented rasterization drift")
             return 1
         print("\nOK: every media surface re-rendered byte-identical")
     return 0

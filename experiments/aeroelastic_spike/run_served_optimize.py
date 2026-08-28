@@ -134,8 +134,14 @@ def main() -> int:
         rec = run_check(J_coupled, g_rigid, x0, dirs)
         qual_calls = {k: CALLS.n.get(k, 0) - base.get(k, 0) for k in CALLS.n}
         orders = [v.get("fitted_order") for v in rec["directions"].values()]
-        print(f"  verdict: {rec['verdict']}   fitted orders "
+        # A bare "verdict: FAIL" reads as a broken run. What is on trial here is the PAIRING, and
+        # its failing is the finding rather than a defect: the remainder |J(m+hp) - J(m) - h g.p|
+        # decays at order 2 when the supplied gradient is a derivative of THIS objective and at
+        # order 1 when it is not. Say which pairing and say what the number means.
+        print("  pairing on trial: coupled objective + rigid gradient")
+        print(f"  verdict: {rec['verdict']}   Taylor-remainder orders "
               f"{' '.join(f'{o:.2f}' for o in orders if isinstance(o, float))}")
+        print("  order ~2 = the gradient IS a derivative of this objective; ~1 = it is not")
         print(f"  cost: {rec['objective_applies_total']} coupled-objective evaluations, "
               f"{rec['gradient_calls']} gradient call")
         print(f"  HTTP during qualification: {qual_calls}")
@@ -146,7 +152,9 @@ def main() -> int:
         # for a run that reached no verdict at all -- the one outcome this project's own tool is
         # built to report honestly rather than round toward a decision.
         if rec["verdict"] == "FAIL":
-            print("  -> DISQUALIFIED. The optimizer uses the coupled adjoint instead.")
+            print("  -> DISQUALIFIED. This is the expected outcome and the point of the step:")
+            print("     A1's gradient is the exact derivative of a rigid wing, and this wing is")
+            print("     not rigid. The optimizer uses the coupled adjoint instead.")
         elif rec["verdict"] == "PASS":
             print("  -> the rigid gradient QUALIFIES; it would be used. (On the committed run it "
                   "does not: the verdict is FAIL.)")

@@ -10,17 +10,16 @@ Tesseracts on 8811-8812 and recomputes everything -- BOTH the qualification, whi
 platform's own check-gradients against the composed Tesseract, and the optimization it authorises.
 Nothing here presents a replay as a live computation.
 
-`--live` writes its record to a scratch file and then COMPARES it, field by field, against the
-committed one. It used to overwrite the committed record, which had two costs. A reader who
-followed the README's own instructions was left with a modified working tree --
-over `wall_s`, a stopwatch reading, since every other field reproduced exactly. And the run threw
-away the only interesting thing it had just established: that it reproduces. Now it reports that
-as a verdict, and the tree is untouched.
+`--live` writes its record to a scratch file and COMPARES it, field by field, against the committed
+one, leaving the working tree untouched either way. Fields are reported as EXACT MATCH,
+NUMERICALLY CONSISTENT or FAILED, and only FAILED sets a non-zero exit status. See TOLERANCE below
+for why the middle category has to exist.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -150,10 +149,102 @@ def replay(served_path: Path | None = None, native_path: Path | None = None) -> 
     return 0
 
 
-# `wall_s` is how long this machine took. It is the one field that MUST differ between two honest
-# runs, and it is the only exemption -- everything else is a physical or accounting result and a
-# difference in any of it is a reproduction failure, not noise.
+# `wall_s` is how long this machine took. It is the one field exempted from comparison outright:
+# it is a stopwatch reading, and it MUST differ between two honest runs.
 TIMING_FIELDS = {"wall_s"}
+
+# TOLERANCE. Two honest runs of this code on this data need not produce the same bits. Reduction
+# order in float64 BLAS is not fixed across runs, so a re-run drifts in the last few significant
+# digits. Comparing by equality turns that drift into a nominal failure, which is why these
+# thresholds exist and why a numerically consistent run exits 0.
+#
+# rtol 1e-6 sits between the two things it has to separate. Measured drift on this record set lands
+# in the 9th to 13th significant digit, three or more orders of magnitude inside it. Every number
+# reported from these records is quoted to at most 5 significant digits, so a difference large
+# enough to matter to a reader is at least two orders of magnitude outside it.
+RTOL = 1e-6
+# atol governs the quantities that are zero for reporting purposes: the coupled gradient at the
+# optimized design, which is stationary, and the residual metrics that measure agreement with the
+# monolithic solve. A relative test on those compares noise against noise.
+#
+# It is set from the noise floor of the instrument that produces them, not from their printed
+# magnitude. They are central differences at eps = 1e-4 on an objective of order 1, so their
+# absolute noise is about eps_machine / h = 2e-12; a re-run of this record moves them by 4e-12 to
+# 1.6e-11. 1e-9 sits ~2 orders above that floor and ~3 orders below 1.7e-06, the smallest quantity
+# this project reports, so it cannot absorb a change in any number that appears in the results.
+#
+# The first value tried here was 1e-12, reasoned from the printed magnitudes rather than from how
+# they are computed. It sat below the finite-difference noise floor and failed three such fields on
+# a re-run that had reproduced everything else.
+ATOL = 1e-9
+
+
+def classify(was, now) -> str:
+    """EXACT, CONSISTENT or FAILED for one field.
+
+    Integers, booleans and strings are compared by equality with no tolerance at all: they are
+    call counts, failure counts, exit codes and verdicts. A count that moves is a different run,
+    not a rounding difference, and rounding a verdict toward agreement is the one thing this
+    comparison must never do.
+    """
+    if was == now and type(was) is type(now):
+        return "EXACT"
+    if isinstance(was, bool) or isinstance(now, bool):
+        return "FAILED"
+    if isinstance(was, int) and isinstance(now, int):
+        return "FAILED"
+    if isinstance(was, (int, float)) and isinstance(now, (int, float)):
+        return "CONSISTENT" if math.isclose(now, was, rel_tol=RTOL, abs_tol=ATOL) else "FAILED"
+    return "FAILED"
+
+
+def deviation(was, now) -> str:
+    if not isinstance(was, (int, float)) or isinstance(was, bool):
+        return ""
+    d = abs(now - was)
+    return f"{d / abs(was):.1e} relative" if was else f"{d:.1e} absolute"
+
+
+CASES = [
+    # identical values, of each kind that appears in these records
+    (1.0, 1.0, "EXACT", "identical float"),
+    ("PASS", "PASS", "EXACT", "identical verdict"),
+    (True, True, "EXACT", "identical flag"),
+    # float drift in the last digits is what the tolerance exists to accept
+    (0.9336175307578589, 0.9336175307578123, "CONSISTENT", "objective, last-digit drift"),
+    (1.0, 1.0 + 5e-7, "CONSISTENT", "just inside rtol"),
+    (1.0, 1.0 + 5e-5, "FAILED", "just outside rtol"),
+    (0.9336, 0.9341, "FAILED", "objective moved in the 4th digit"),
+    # near-zero fields, at the magnitudes measured on an actual re-run of these records: the
+    # stationary coupled gradient and the facade-vs-monolithic residuals. atol has to admit these.
+    (-1.6893064724854412e-06, -1.6892975907012442e-06, "CONSISTENT", "stationary gradient, 8.9e-12"),
+    (1.1308498581996673e-06, 1.1308343150773226e-06, "CONSISTENT", "stationary gradient, 1.6e-11"),
+    (1.3827873900333843e-09, 1.3786652683219282e-09, "CONSISTENT", "monolithic residual, 4.1e-12"),
+    (0.0, 1e-13, "CONSISTENT", "noise against an exact zero"),
+    # ... without absorbing a change big enough to alter a reported number, or a sign flip
+    (0.0, 1e-3, "FAILED", "a real value appearing where zero was"),
+    (0.0, 1e-7, "FAILED", "two orders above atol"),
+    (-1.689e-06, 1.689e-06, "FAILED", "sign flip in the stationary gradient"),
+    (-1.7e-06, -1.8e-06, "FAILED", "near-zero value that actually moved"),
+    # discrete fields get no tolerance at all
+    (462, 461, "FAILED", "failure count"),
+    (879, 878, "FAILED", "call count"),
+    ("PASS", "FAIL", "FAILED", "verdict"),
+    (True, False, "FAILED", "flag"),
+    (1, True, "FAILED", "a bool is not the integer it equals"),
+    (0, False, "FAILED", "a bool is not the integer it equals"),
+]
+
+
+def _selftest_classify() -> int:
+    """The comparison decides whether a reproduction passed, so it is tested rather than trusted."""
+    bad = [(was, now, want, got, why) for was, now, want, why in CASES
+           if (got := classify(was, now)) != want]
+    for was, now, want, got, why in bad:
+        print(f"  WRONG  {why}: classify({was!r}, {now!r}) = {got}, expected {want}")
+    print(f"comparison self-test: {len(CASES) - len(bad)} of {len(CASES)} cases pass "
+          f"(rtol {RTOL:g}, atol {ATOL:g})")
+    return 1 if bad else 0
 
 
 def flatten(node, prefix=""):
@@ -169,35 +260,54 @@ def flatten(node, prefix=""):
 
 
 def compare(live_path: Path, committed_path: Path) -> int:
-    """Field by field against the committed record. Returns the number of real disagreements."""
+    """Field by field against the committed record. Returns the number of real disagreements.
+
+    Every field that is not bit-identical is printed with its deviation, whichever side of the
+    tolerance it falls on. The tolerance changes the exit status, never the visibility.
+    """
     a = dict(flatten(json.loads(live_path.read_text())))
     b = dict(flatten(json.loads(committed_path.read_text())))
     only = sorted(set(a) ^ set(b))
-    same, timing, differ = 0, [], []
+    exact, timing, consistent, failed = 0, [], [], []
     for k in sorted(set(a) & set(b)):
         if k.split(".")[-1] in TIMING_FIELDS:
             timing.append((k, b[k], a[k]))
-        elif a[k] == b[k]:
-            same += 1
+            continue
+        verdict = classify(b[k], a[k])
+        if verdict == "EXACT":
+            exact += 1
+        elif verdict == "CONSISTENT":
+            consistent.append((k, b[k], a[k]))
         else:
-            differ.append((k, b[k], a[k]))
+            failed.append((k, b[k], a[k]))
+    comparable = exact + len(consistent) + len(failed)
 
     rule("Live against committed")
-    print(f"  {same} of {same + len(differ)} comparable fields reproduce EXACTLY, "
-          f"bit for bit, across the network.")
+    print(f"  EXACT MATCH             {exact} of {comparable} fields, bit for bit across the network")
+    print(f"  NUMERICALLY CONSISTENT  {len(consistent)}"
+          f"   (within rtol {RTOL:g}, atol {ATOL:g})")
+    print(f"  FAILED                  {len(failed) + len(only)}")
     for k, was, now in timing:
         print(f"  {N}{k}: {was} -> {now}   (wall-clock; exempt, this is a stopwatch reading){R}")
-    for k, was, now in differ:
-        print(f"  DIFFERS  {k}: committed {was!r}, live {now!r}")
+    for k, was, now in consistent:
+        print(f"  {N}CONSISTENT  {k}: committed {was!r}, live {now!r}   "
+              f"({deviation(was, now)}){R}")
+    for k, was, now in failed:
+        print(f"  {B}FAILED      {k}: committed {was!r}, live {now!r}   "
+              f"({deviation(was, now)}){R}")
     for k in only:
-        print(f"  SHAPE    {k}: present in only one of the two records")
-    if differ or only:
-        print(f"\n  {B}{len(differ) + len(only)} disagreement(s). The committed evidence and this "
+        print(f"  {B}FAILED      {k}: present in only one of the two records{R}")
+
+    if failed or only:
+        print(f"\n  {B}{len(failed) + len(only)} field(s) failed. The committed evidence and this "
               f"machine do not agree.{R}")
+    elif consistent:
+        print(f"\n  {B}Reproduced. {exact} fields bit-identical and {len(consistent)} within "
+              f"tolerance; no field disagrees materially.{R}")
     else:
-        print(f"\n  {B}The committed evidence is exactly what this machine just computed.{R}")
+        print(f"\n  {B}Reproduced exactly. Every comparable field is bit-identical.{R}")
     print(f"  {N}the committed record was not modified; the live one is at {live_path}{R}")
-    return len(differ) + len(only)
+    return len(failed) + len(only)
 
 
 def live() -> int:
@@ -236,7 +346,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--live", action="store_true",
                     help="serve the components and recompute instead of replaying")
-    return live() if ap.parse_args().live else replay()
+    ap.add_argument("--self-test", action="store_true",
+                    help="check the live-comparison semantics against planted cases and exit")
+    args = ap.parse_args()
+    if args.self_test:
+        return _selftest_classify()
+    return live() if args.live else replay()
 
 
 if __name__ == "__main__":
