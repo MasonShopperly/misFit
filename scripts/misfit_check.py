@@ -1,26 +1,25 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: Apache-2.0
-"""misfit-check: cross-component derivative-consistency check for served Tesseracts.
+"""A Taylor-remainder check on an objective/gradient pair served over HTTP.
 
-WHAT IT DETECTS. Two services can each be internally consistent -- each passing the
-official per-component `tesseract-runtime check-gradients` -- while the gradient one
-serves is not the derivative of the objective the other serves. This tool tests that
-CROSS-component relationship, URL-only, using a Taylor-remainder order sweep: a correct
-pair decays at order ~2 and PASSES, a wrong-gradient pair decays at order 1.0 and FAILS,
-and a sweep that reaches the noise floor is withheld rather than classified.
+Two services can each be internally consistent -- each passing the per-component
+`tesseract-runtime check-gradients` -- while the gradient one of them serves is not the
+derivative of the objective the other serves. That relationship is between the two
+components, so a per-component check cannot see it. This tool tests it from function
+values alone, over URLs, by measuring how the forward Taylor remainder
 
-COMPLEMENTARITY, not competition:
-  1. `tesseract-runtime check-gradients` verifies each component against ITSELF;
-  2. this tool tests the derivative relationship ACROSS components;
-  3. misFit's in-loop policy uses a cheaper one-step probe for live arbitration.
+    R(h) = | J(m + h p) - J(m) - h (g . p) |
 
-WHAT A VERDICT MEANS. PASS: along the tested directions at the tested point, the
-supplied directional derivative matches the objective to second order. FAIL: the
-remainder decays at first order -- the analytic signature of a gradient that is not a
-derivative of THIS objective along
-that direction. INCONCLUSIVE: the sweep hit a noise floor or mixed orders; no verdict
-is issued rather than a wrong one. NONE of these is a proof of global gradient
-correctness: the test sees finitely many directions at one point.
+decays as h halves. A gradient that is a derivative of this objective leaves a remainder
+of order 2; one that is not leaves order 1.
+
+VERDICTS. PASS: along the tested directions at the tested point, the supplied directional
+derivative matches the objective to second order. FAIL: the remainder decays at first
+order, the signature of a gradient that is not a derivative of this objective along that
+direction. INCONCLUSIVE: the sweep reached the floating-point noise floor or returned
+mixed orders, and no verdict is issued rather than a wrong one. None of the three is a
+proof of global gradient correctness -- the test sees finitely many directions at one
+point, and it loses power near a stationary point.
 
     .venv/bin/python scripts/misfit_check.py OBJECTIVE_URL GRADIENT_URL \\
         --point '[-3.0, -3.4, ...]' [--direction gradient|diagonal|'[...]']... \\
@@ -29,34 +28,26 @@ correctness: the test sees finitely many directions at one point.
 Exit codes (stable contract): 0 PASS on every direction; 2 FAIL on any direction;
 3 INCONCLUSIVE (no FAIL, not all PASS); 4 cannot reach a service; 5 malformed service
 response; 6 local usage error -- bad arguments, detected before any network contact;
-1 internal error. 6 is additive (2026-08-06): local argument errors previously shared 4
-with unreachable services, so a script could not tell a typo from an outage.
+1 internal error. 6 is separate from 4 so that a caller can tell a typo from an outage.
 Cost: 6 objective applies per direction + 1 gradient call, printed. The step schedule,
 floor, plateau and verdict rules are frozen constants in `sweep` below, unchanged since
-the qualification records were produced.
+the qualification record was produced.
 
-KNOWN FALSE NEGATIVE (reproduced 2026-08-06, not patched). The remainder below is FORWARD, so it
-carries the gradient error at order h AND the objective's curvature along the probe at order h^2.
-They cross at h* = 2|e_p| / (C (d.p)^2). If the whole ladder sits above h*, curvature dominates
-every rung, the fit reads order 2, and this returns PASS on a gradient it should reject -- measured
-at an absolute error of 1e-4 with curvature 1e2..1e8, PASS at order 2.0 every time, where a
-two-evaluation CENTRAL difference cancels the curvature term identically and reports the error
-exactly. Changing the stencil would mean rerunning every committed qualification record, so the limit is stated here instead.
+KNOWN FALSE NEGATIVE, disclosed and not patched. The remainder above is FORWARD, so it carries the
+gradient error at order h AND the objective's curvature along the probe at order h^2. They cross at
+h* = 2|e_p| / (C (d.p)^2). If the whole ladder sits above h*, curvature dominates every rung, the
+fit reads order 2, and this returns PASS on a gradient it should reject -- measured at an absolute
+error of 1e-4 with curvature 1e2 to 1e8, PASS at order 2.0 every time, where a two-evaluation
+CENTRAL difference cancels the curvature term identically and reports the error exactly. Changing
+the stencil would invalidate the committed record this produced, so the defect is disclosed and
+bounded rather than quietly patched.
 
-NOT THE SUBMISSION'S QUALIFICATION ROUTE. The active route is the platform's own
-`tesseract-runtime check-gradients` against the composed Tesseract `coupled.C1`, with stock
-`scipy.optimize.check_grad` as a two-evaluation second opinion. Three measured reasons, none of
-them preference:
-
-  * it costs more. 12 or 24 objective applies against the native route's 13 for six design
-    components and three endpoints, and against SciPy's 2 for one direction;
-  * its remainder is ONE-SIDED, and the reproduced consequence is a false PASS on a wrong gradient
-    across eight decades of curvature;
-  * it is numerical code this repository does not otherwise need to ship.
-
-It stays here, unmodified, because Part 1 of `experiments/aeroelastic_spike/qualification.py` was
-produced by it and reproducing that record requires it. Patching its stencil would require
-re-running that study.
+WHERE THIS SITS. It is not the submission's qualification route. That is the platform's own
+`tesseract-runtime check-gradients` run against the composed Tesseract `coupled.C1`, with stock
+`scipy.optimize.check_grad` as a two-evaluation second opinion; this tool costs 12 or 24 objective
+applies where those cost 13 and 2, and its one-sided remainder carries the defect above. It is kept
+because Part 1 of `experiments/aeroelastic_spike/qualification.py` was produced by it, and
+reproducing that record requires it unchanged.
 """
 from __future__ import annotations
 

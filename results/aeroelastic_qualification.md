@@ -1,83 +1,97 @@
-# Cross-component qualification separates the pairs perfectly; no physics heuristic replaces it
+# Gradient qualification and heuristic comparison
 
-Run 2026-08-06. The points and thresholds were fixed **before any check or comparator was
-evaluated**.
+Run 2026-08-06. The points and thresholds were fixed before any check or comparator was evaluated.
 
-The check is the shipped one: `scripts/misfit_check.run_check`, the same core the CLI wraps. What
-differs is the transport — the aeroelastic objective is not yet a served Tesseract, so the check is
-given callables rather than URLs. The criterion, the sweep and the verdict logic are unchanged.
+Two questions are answered here, and they are different questions. The first is whether a supplied
+gradient is a derivative of the objective it is paired with. The second is whether a cheap
+aeroelastic state variable can predict where that gradient stops being a useful descent direction.
+Neither is the submission's headline; the validity boundary in
+[`validity_regime.md`](validity_regime.md) is.
 
-## Part 1 — four pairs, six frozen points
+The check used below is `scripts/misfit_check.run_check`. The aeroelastic objective is not a served
+Tesseract, so it is given callables rather than URLs; the criterion, the sweep and the verdict logic
+are unchanged. The submission's own qualification runs through the platform's
+`tesseract-runtime check-gradients` against the composed Tesseract instead
+([`native_composed_check.md`](native_composed_check.md)).
+
+## Derivative-pair sanity check
+
+Four objective/gradient pairings, six design points, four probe directions each.
 
 | pair | objective | gradient | verdict at every point | fitted order |
 |---|---|---|---|---|
 | `matched-coupled` | coupled | coupled adjoint | **PASS** 6/6 | 2.00 |
-| `matched-rigid` | **rigid** | rigid | **PASS** 6/6 | 2.00 |
+| `matched-rigid` | rigid | rigid | **PASS** 6/6 | 2.00 |
 | `crossed-rigid` | coupled | rigid | **FAIL** 6/6 | **1.00** |
 | `crossed-frozen` | coupled | frozen-deformation | **FAIL** 6/6 | **1.00** |
 
 24 objective calls and 1 gradient call per point, per pair.
 
-This is the engineering result the study was written to test, and it holds exactly:
+Each provider passes against its own model. The rigid gradient is a correct gradient — of the rigid
+model, at order 2.00, at every point tested, including points deep inside the region where it is
+useless for the coupled problem. The failure is in the pairing rather than in either component, so
+nothing local to either one can detect it; the crossed pairings are the only rows that do.
 
-> **Each provider passes its own component-local derivative test. The cross-component check
-> identifies the pair that is not a derivative relationship at all.**
+## Step usefulness is a different question
 
-The rigid gradient is a correct gradient — of the rigid model, at order 2.00, at every point
-including deep inside the region where it is useless for the coupled problem. Nothing local to
-either component can see the defect; only the crossed pairing does.
+`crossed-rigid` FAILS at every point, including the two where the
+[validity map](../experiments/aeroelastic_spike/validity_map.json) shows the rigid gradient is still
+a good descent direction (r̂ ≈ 1.73).
 
-## The distinction that matters, and it is not a contradiction
+That is not a contradiction. The two tests ask different things:
 
-`crossed-rigid` FAILS at **every** point, including the two where the
-[validity map](../experiments/aeroelastic_spike/validity_map.json) shows the rigid gradient is
-still a perfectly good descent direction (r̂ ≈ 1.73).
+- **The Taylor-order check** asks whether this gradient is the derivative of this objective. The
+  answer is no, everywhere, and it is no from the first iteration.
+- **The r̂ criterion** asks whether a step along this direction is still worth taking. The answer is
+  yes until the design reaches the washout band.
 
-These answer different questions.
+A gradient can be the wrong derivative and still point downhill. Which question matters depends on
+what is being decided: the first qualifies a provider once, before an optimizer starts; the second
+would have to be asked every iteration, and the baseline matrix
+measures that as costing more than acting on the answer is worth.
 
-- The **Taylor-order check** asks *is this gradient the derivative of this objective?* The answer is
-  no, everywhere, and it has been no since the first iteration.
-- The **r̂ futility certificate** asks *is a step along this direction still worth taking?* The
-  answer is yes until the design reaches the washout band.
+## Predeclared aeroelastic heuristics
 
-The first is a **provider-qualification** question, answered once, cheaply, before an optimizer
-starts. The second is a **step-usefulness** question, and the
-baseline matrix shows asking it every iteration costs more than
-acting on the answer is worth.
-
-## Part 2 — no predeclared physics comparator predicts the invalid region
-
-Scored against the committed validity map's firing set: **31 firing of 289 designs.** The map is
-produced by [`validity_map.py`](../experiments/aeroelastic_spike/validity_map.py); a re-run
-reproduces all 289 classifications and both counts.
+If a cheap state variable predicted the invalid region, no derivative-level check would be needed to
+find it. Four candidates were predeclared from stated sources in the aeroelastic literature, with
+their thresholds frozen before scoring, and scored against the committed validity map's firing set:
+**31 firing of 289 designs.** The map is produced by
+[`validity_map.py`](../experiments/aeroelastic_spike/validity_map.py); a re-run reproduces all 289
+classifications and both counts.
 
 | comparator | threshold and source | TP | FP | FN | TN | accuracy | needs |
 |---|---|---|---|---|---|---|---|
 | dynamic-pressure ratio | 0.80, divergence margin | 9 | 42 | 22 | 216 | **0.7785** | coupled state |
 | maximum elastic twist | 5°, small-angle limit | 12 | 68 | 19 | 190 | 0.6990 | coupled state |
-| **twist cancellation ratio** | 1.0, the mechanism | 10 | **181** | 21 | 77 | **0.3010** | coupled state |
+| twist cancellation ratio | 1.0, the mechanism | 10 | **181** | 21 | 77 | **0.3010** | coupled state |
 | load redistribution | 0.25, representativeness | 9 | 61 | 22 | 197 | 0.7128 | coupled + rigid |
 
-**None works.** The best, dynamic-pressure ratio, misses **22 of 31** true firings while raising 42
-false alarms — an accuracy that a constant "never fires" beats outright at 0.893, since only 10.7 %
-of designs fire.
+None of the four discriminates. The best, dynamic-pressure ratio, misses **22 of 31** true firings
+while raising 42 false alarms, at an accuracy a constant "never fires" beats outright at 0.893, since
+only 10.7 % of designs fire.
 
-**The comparator that scored worst was my own.** The twist-cancellation ratio was predeclared
-because the validity map's shape suggested elastic washin cancelling geometric washout is the
-mechanism. As a *description* of where firing happens that still looks right; as a *predictor* it is
-the weakest of the four, at 0.3010 with 181 false positives. A correct account of a mechanism is not
-the same thing as a usable threshold on it, and the threshold was scored as fixed
+The twist-cancellation ratio scores worst, at 0.3010 with 181 false positives, and it was
+predeclared because the validity map's shape suggests elastic washin cancelling geometric washout is
+the mechanism. As a description of where firing happens that still looks right. As a predictor it is
+the weakest of the four. A correct account of a mechanism is not the same thing as a usable
+threshold on it, and the threshold was scored as fixed
 beforehand rather than tuned afterwards.
 
-No threshold was adjusted after scoring. None of the four is reported with a post-hoc best value,
-because none came close enough for one to be interesting.
+No threshold was adjusted after scoring, and none of the four is reported with a post-hoc best
+value.
 
-## What follows
+## What this does and does not establish
 
-The region where a simplified gradient stops differentiating the coupled objective is **not**
-predictable from the obvious aeroelastic state variables. That is an argument for a derivative-level
-check and against a domain heuristic — and it is an argument for using that check **once, to
-qualify a provider**, not every iteration to time a switch.
+The region where the rigid gradient stops differentiating the coupled objective is not predicted by
+any of the four aeroelastic state variables tested. All four are functions of operating-point state,
+while the governing quantity — Carter's relative gradient error — has a design-space norm in its
+denominator that operating-point state cannot see
+([`validity_regime.md`](validity_regime.md) §7).
+
+Four comparators are not the space of possible heuristics. A fifth, built with knowledge of the map,
+could do better; that would be a fitted threshold rather than a predeclared one, and it is not
+claimed here. The result is that the obvious candidates, chosen in advance from the literature, do
+not work on this wing.
 
 ## Reproduce
 

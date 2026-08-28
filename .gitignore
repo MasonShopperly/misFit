@@ -3,6 +3,9 @@
 __pycache__/
 *.py[cod]
 
+# Local build output
+build/
+
 # Written by the live reproduction path (scripts/aeroelastic_demo.py --live and the served
 # drivers). The committed evidence they are compared against is tracked; these are the fresh
 # outputs, so running a reproduction leaves the clone clean.

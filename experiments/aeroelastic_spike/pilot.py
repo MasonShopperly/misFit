@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Local operational pilot: the misFit loop on the coupled aeroelastic objective.
 
-Weights and bounds here are being CHOSEN, not measured -- that is what a pilot is for.
+Weights and bounds here are CHOSEN rather than measured -- that is what a pilot is for. The
 They are fixed before the comparison runs.
 
 The optimizer is this project's own `phase3b.trust_region`, unmodified, because it is the right

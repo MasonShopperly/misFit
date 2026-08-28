@@ -4,7 +4,7 @@
 
 WHY THIS EXISTS. The submission's active qualification route is now the platform's own
 `tesseract-runtime check-gradients`, run against `coupled.C1` -- the facade that exposes the
-assembled aeroelastic objective as one Tesseract. Every claim about that route quotes
+assembled aeroelastic objective as one Tesseract. Every published claim about that route quotes
 `experiments/aeroelastic_spike/native_composed_check.json`, written by a driver that binds ports
 and is deliberately never auto-run. A record nobody re-derives is a record
 that can rot, so everything checkable without re-executing is checked here:

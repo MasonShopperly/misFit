@@ -4,7 +4,7 @@
 
 Binds 8811-8812 and must be serialised against any other driver.
 
-The baseline
+This is the architecture the evidence selects rather than the one first proposed. The baseline
 matrix showed per-iteration arbitration loses to a blind schedule under both premises; the
 qualification study showed the shipped cross-component check separates the pairs perfectly for 24
 forward evaluations. So the check runs ONCE, before the optimizer starts, and the optimizer then

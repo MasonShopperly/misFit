@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Lifting-line aerodynamics coupled to a cantilever torsion beam. Differentiable, float64.
 
-This module exists to answer whether an aeroelastic application can support misFit at
-all; nothing here is a fixed setting yet.
+This module is the physics, and holds none of the settings of the runs that use it.
 
 MODEL, stated so it can be checked rather than believed.
 

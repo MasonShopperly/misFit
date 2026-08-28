@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The platform's own checker, asked the cross-component question directly.
 
-The points and settings were fixed before this file existed.
-Binds 8811-8812 and must be serialised against any other driver.
+Points and settings were fixed before this file existed. Binds
+8811-8812 and must be serialised against any other driver.
 
 `run_platform_checker_ae.py` runs `tesseract-runtime check-gradients` on aero.A1 and struct.S1 and
 both pass. From that this project concluded that the platform cannot ask whether a derivative
@@ -344,8 +344,8 @@ def main() -> int:
                                 for r in out.values() if isinstance(r, dict)
                                 and "http_calls" in r),
     }
-    # The demo runs this live and must leave the working tree clean, so it redirects
-    # the record to scratch and field-compares it against the committed one instead of overwriting.
+    # The live demo path runs this and must leave the working tree clean, so it redirects the
+    # record to scratch and field-compares it against the committed one instead of overwriting.
     dest = Path(os.environ.get("MISFIT_NATIVE_OUT", HERE / "native_composed_check.json"))
     dest.write_text(json.dumps(out, indent=1) + "\n")
 

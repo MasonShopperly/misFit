@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Check the two solvers and their coupling against closed-form results before anything is claimed.
 
-Every target here is analytic, so a disagreement is the code's fault, not the
-model's.
+Every target here is analytic, so a disagreement is the code's fault rather than the model's.
 
     .venv/bin/python experiments/aeroelastic_spike/validate.py
 """
