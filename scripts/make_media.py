@@ -381,8 +381,10 @@ def architecture_mobile(out_png: Path) -> None:
     phone scrolls -- so the ordering of the two steps carries the one thing the diagram exists to
     say: the check runs once, before the optimizer starts.
 
-    Deliberately reduced. No endpoint names, no call counts, no component identifiers: at this width
-    every one of those costs a line that the load-bearing logic needs.
+    Deliberately reduced. No endpoint names and no call counts: at this width each of those costs a
+    line the load-bearing logic needs. The checking step is named as it is on the desktop diagram,
+    `coupled.C1 + check-gradients`, because a step labelled only with the project name reads as a
+    bespoke instrument rather than the platform's own tool run against the assembled objective.
     """
     fig = plt.figure(figsize=(3.60, 9.00), dpi=100)
     fig.patch.set_facecolor(PAPER)
@@ -418,8 +420,8 @@ def architecture_mobile(out_png: Path) -> None:
     box(200, 20, "the assembled objective", "and the gradient offered for it",
         RIGID, "#fff1f0", ls=DASH, tfs=12.0)
     down(CX, 200, 193, RIGID, DASH)
-    box(167, 24, "misFit", "is this the gradient\nof this objective?",
-        RIGID, "#fff1f0", ls=DASH, tfs=14.0)
+    box(167, 24, "coupled.C1  +  check-gradients", "is this the gradient\nof this objective?",
+        RIGID, "#fff1f0", ls=DASH, tfs=11.0)
     down(CX, 167, 160, RIGID, DASH)
     box(134, 24, "accepted", "the optimizer\nmay start", COUPLED, "#ddf4ff",
         x0=L, x1=52.0, tfs=12.5, tcol=COUPLED)

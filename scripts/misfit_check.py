@@ -273,8 +273,8 @@ def run_check(J, g, m, directions: dict) -> dict:
     }
     out["recommended_next"] = {
         "FAIL": "do not trust this gradient source for this objective; if it is one of "
-                "several providers, arbitrate away from it (misFit's in-loop policy) "
-                "and run the official per-component checker on each side to localize",
+                "several providers, arbitrate away from it and run the official "
+                "per-component checker on each side to localize",
         "PASS": "consistent along the tested directions; for component-local assurance "
                 "run tesseract-runtime check-gradients on each service's own module",
         "INCONCLUSIVE": "no verdict issued; retry with a different point or direction, "

@@ -6,7 +6,7 @@ Driver: [`../experiments/aeroelastic_spike/validity_regime.py`](../experiments/a
 Descriptive — no criterion, nothing passes or fails. The two step lengths were fixed in the driver
 before any row was read.
 
-## 1. The claim this narrows is our own, again
+## 1. The claim this result narrows
 
 An earlier note kept this as
 a surviving result:

@@ -116,7 +116,7 @@ def trust_region_minimize(
     assess=None,               # (record, cfg) -> FutilityVerdict; None = classify locally
 ) -> TRResult:
     if arm not in ("off", "p3b", "diag"):
-        raise ValueError(f"arm {arm!r} is not handled here (p3a runs the Phase 3A code directly)")
+        raise ValueError(f"arm {arm!r} is not handled by this solver; it accepts off, p3b or diag")
     probes = arm in ("p3b", "diag")
 
     m = np.array(m0, dtype=np.float64)
