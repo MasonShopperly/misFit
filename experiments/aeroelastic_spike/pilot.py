@@ -60,7 +60,7 @@ def _terms(x, mode):
     t_ctrl, s_ctrl = x[:3], x[3:]
     solver = A.solve_coupled if mode == "coupled" else A.solve_rigid
     _, a_n, cl, cdi, alpha = A.solve_trimmed(W, t_ctrl, s_ctrl, V, CL_TARGET, solver)
-    # The constraints are evaluated on the TRUE coupled aircraft in both cases. A rigid model that
+    # The constraints are evaluated on the coupled aircraft in both cases. A rigid model that
     # cannot see its own divergence margin is a modelling limitation, not a licence to ignore it.
     theta_c, a_c, _, _ = A.solve_coupled(W, t_ctrl, s_ctrl, alpha, V)
     q_ratio = (0.5 * RHO * V ** 2) / A.divergence_q(W, s_ctrl)
@@ -111,7 +111,10 @@ class Grad:
 
 
 class Probe:
-    """What tesseract.T3 computes: a central difference of the TRUE objective along p. 2 applies."""
+    """What tesseract.T3 computes: a central difference of the coupled objective along p.
+
+    Two applies.
+    """
 
     def __init__(self, led, obj):
         self.led, self.obj = led, obj
@@ -134,9 +137,9 @@ class CoupledAdjointProvider:
     """The accurate provider: implicit differentiation of the coupled system.
 
     Cost is one linear solve of the size already being solved, INDEPENDENT of the number of design
-    variables -- which is the whole argument for an adjoint. The 1-D entry's fallback rebuilt the
-    gradient from 2d objective applies and paid a median 6.75x against a 5x budget it missed. Here
-    the same role costs a small multiple of one apply, and `c_purchase` is set from a measurement
+    variables -- which is the whole argument for an adjoint. A supplier with no derivative endpoint
+    forces the alternative: rebuild the gradient from 2d objective applies, which is 12 here. This
+    provider costs a small multiple of one apply instead, and `c_purchase` is set from a measurement
     rather than assumed.
     """
 
@@ -204,7 +207,7 @@ def main() -> int:
           f"at V = {V:.0f} m/s, trimmed to CL = {CL_TARGET}")
     print(f"coupled adjoint costs {ratio:.2f} objective applies "
           f"({t_g * 1e3:.2f} ms vs {t_f * 1e3:.2f} ms) -> c_purchase = {c_purchase} "
-          f"(the 1-D entry's FD fallback: {C_PURCHASE_FD})\n")
+          f"(a 2d finite-difference provider would cost {C_PURCHASE_FD})\n")
 
     rows = []
     print(f"{'start':>5} {'arm':>8} {'J':>10} {'vs ctl':>8} {'CDi':>9} {'mass':>7} "

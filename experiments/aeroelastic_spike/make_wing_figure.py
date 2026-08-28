@@ -83,7 +83,7 @@ def main() -> int:
     sv = json.loads((HERE / "served_optimize.json").read_text())
     xa = np.asarray(sv["aero_only"]["x"])
     xb = np.asarray(sv["optimize"]["x"])
-    ja_true, jb = sv["aero_only"]["J_coupled"], sv["optimize"]["J"]
+    ja_coupled, jb = sv["aero_only"]["J_coupled"], sv["optimize"]["J"]
     ja_self = sv["aero_only"]["J_own"]
     a, c = state(xa), state(xb)
 
@@ -141,7 +141,7 @@ def main() -> int:
     ax3.set_xlabel("along the straight path from one design to the other", fontsize=10.5,
                    color=MUTED)
     ax3.set_title(f"its own model scored it {ja_self:.4f} — a tie.  The coupled objective scores "
-                  f"it {ja_true:.4f}, {100 * (ja_true / jb - 1):.0f} % worse",
+                  f"it {ja_coupled:.4f}, {100 * (ja_coupled / jb - 1):.0f} % worse",
                   fontsize=12, color=INK, pad=8)
     ax3.text(0.985, 0.30, "shaded: no step size helps —\nthe gradient itself must change",
              transform=ax3.transAxes, fontsize=10.5, color=RIGID, ha="right")
@@ -163,9 +163,9 @@ def main() -> int:
         "coupled": {k: v for k, v in c.items() if not isinstance(v, np.ndarray)},
         "structure_ratio": a["mass"] / c["mass"],
         "aero_only_self_scored": ja_self,
-        "aero_only_true_scored": ja_true,
+        "aero_only_coupled_scored": ja_coupled,
         "coupled_scored": jb,
-        "aero_only_worse_pct": 100.0 * (ja_true / jb - 1.0),
+        "aero_only_worse_pct": 100.0 * (ja_coupled / jb - 1.0),
         "aero_only_drag_excess_pct": 100.0 * (a["cdi"] / c["cdi"] - 1.0),
         "path_uphill_fraction": float(bad.mean()),
         "path_r_hat_min": float(r.min()),

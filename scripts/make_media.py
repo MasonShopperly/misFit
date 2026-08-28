@@ -13,8 +13,9 @@ root/tip text.
 Every plotted number is read from the committed record it belongs to and never retyped.
 
 `--check` IS A DEVELOPER CHECK AND IS NOT PART OF THE DOCUMENTED REPRODUCTION ROUTE, which is why
-the usage lines above omit it. It re-renders every surface and requires the bytes to be identical to
-what is committed, and on a clone with nothing wrong with it, three are not:
+the usage lines above omit it. It renders IN PLACE and then compares, so it overwrites the committed
+surfaces and leaves the drifting ones modified in the working tree; `git checkout -- docs/figures`
+puts them back. On a clone with nothing wrong with it, three of the seven do not match:
 
     aeroelastic_hero.png          43 px of 1.3 M differ, by 1 intensity level
     aeroelastic_hero_mobile.png    6 px of 223 k differ, by 1 intensity level
@@ -459,10 +460,10 @@ def wing_morph(sv, out: Path) -> None:
     descent test. Nothing is re-optimized and nothing is drawn that is not solved: the twist curves,
     the lift distribution and the induced-drag readout all come from `state(x)` at that frame's x.
 
-    Determinism is the whole reason this is allowed to exist at all
-    (fixed by the plan): fixed frame count, PillowWriter, no timestamp,
-    and `make_media.py --check` byte-compares it like every other surface. If it ever stops
-    reproducing, the decision's abort condition applies and it is withdrawn rather than argued with.
+    Determinism is the whole reason this is allowed to exist at all: fixed frame count,
+    PillowWriter, no timestamp, and `make_media.py --check` byte-compares it like every other
+    surface. If it ever stops reproducing on a fixed environment it is withdrawn rather than
+    argued with.
     """
     from matplotlib.animation import FuncAnimation, PillowWriter
 

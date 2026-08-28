@@ -5,7 +5,9 @@
 WHAT IT DETECTS. Two services can each be internally consistent -- each passing the
 official per-component `tesseract-runtime check-gradients` -- while the gradient one
 serves is not the derivative of the objective the other serves. This tool tests that
-CROSS-component relationship, URL-only, using the Taylor-remainder order sweep (correct pair -> order ~2 PASS; wrong-gradient pair -> order 1.0 FAIL; noise -> withheld).
+CROSS-component relationship, URL-only, using a Taylor-remainder order sweep: a correct
+pair decays at order ~2 and PASSES, a wrong-gradient pair decays at order 1.0 and FAILS,
+and a sweep that reaches the noise floor is withheld rather than classified.
 
 COMPLEMENTARITY, not competition:
   1. `tesseract-runtime check-gradients` verifies each component against ITSELF;
@@ -30,8 +32,8 @@ response; 6 local usage error -- bad arguments, detected before any network cont
 1 internal error. 6 is additive (2026-08-06): local argument errors previously shared 4
 with unreachable services, so a script could not tell a typo from an outage.
 Cost: 6 objective applies per direction + 1 gradient call, printed. The step schedule,
-floor, plateau and verdict rules are the decisive prototype's, imported from its
-harness -- one source of truth (experiments/taylor_probe/run_taylor.py).
+floor, plateau and verdict rules are frozen constants in `sweep` below, unchanged since
+the qualification records were produced.
 
 KNOWN FALSE NEGATIVE (reproduced 2026-08-06, not patched). The remainder below is FORWARD, so it
 carries the gradient error at order h AND the objective's curvature along the probe at order h^2.
@@ -39,21 +41,22 @@ They cross at h* = 2|e_p| / (C (d.p)^2). If the whole ladder sits above h*, curv
 every rung, the fit reads order 2, and this returns PASS on a gradient it should reject -- measured
 at an absolute error of 1e-4 with curvature 1e2..1e8, PASS at order 2.0 every time, where a
 two-evaluation CENTRAL difference cancels the curvature term identically and reports the error
-exactly. Changing the stencil
-would mean rerunning every committed qualification record, so the limit is stated here instead.
+exactly. Changing the stencil would mean rerunning every committed qualification record, so the limit is stated here instead.
 
-Superseded on 2026-08-06. This tool is no longer the check used on the main path. The active route is the platform's own
+NOT THE SUBMISSION'S QUALIFICATION ROUTE. The active route is the platform's own
 `tesseract-runtime check-gradients` against the composed Tesseract `coupled.C1`, with stock
-`scipy.optimize.check_grad` as a two-evaluation second opinion. There are three reasons:
+`scipy.optimize.check_grad` as a two-evaluation second opinion. Three measured reasons, none of
+them preference:
 
   * it costs more. 12 or 24 objective applies against the native route's 13 for six design
     components and three endpoints, and against SciPy's 2 for one direction;
   * its remainder is ONE-SIDED, and the reproduced consequence is a false PASS on a wrong gradient
     across eight decades of curvature;
-  * it is 318 lines of numerical code this repository does not need to ship.
+  * it is numerical code this repository does not otherwise need to ship.
 
-It is kept unchanged because the committed qualification records were produced by it, and
-changing the stencil would mean rerunning both studies.
+It stays here, unmodified, because Part 1 of `experiments/aeroelastic_spike/qualification.py` was
+produced by it and reproducing that record requires it. Patching its stencil would require
+re-running that study.
 """
 from __future__ import annotations
 
@@ -68,6 +71,18 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+# Frozen before the qualification records were produced, and not touched since. h0 is in design
+# space; five rungs at h0/2^j; a rung is unusable when its remainder is inside the float64 floor;
+# PASS needs every usable pair at order >= 1.7, FAIL needs the fitted order <= 1.3.
+H0 = 1e-5
+N_HALVINGS = 4
+PASS_MIN = 1.7
+FAIL_MAX = 1.3
+PLATEAU_RATIO = math.sqrt(2.0)   # local order < 0.5
+FLOOR_FACTOR = 8.0
+COST_CAP = 12
+EPS64 = float(np.finfo(np.float64).eps)
 
 EXIT_PASS, EXIT_INTERNAL, EXIT_FAIL, EXIT_INCONCLUSIVE = 0, 1, 2, 3
 EXIT_CONNECT, EXIT_MALFORMED, EXIT_USAGE = 4, 5, 6
@@ -160,10 +175,86 @@ def build_pair(url_obj: str, url_grad: str):
     return J, g
 
 
+def sweep(J, g_vec, m, p, label):
+    """One subject-direction: residuals, usable mask, orders, verdict, counts."""
+    p = np.asarray(p, dtype=np.float64)
+    nrm = float(np.linalg.norm(p))
+    if nrm == 0.0:
+        raise ValueError(f"{label}: zero direction")
+    p = p / nrm
+    applies = 0
+
+    def eval_J(x):
+        nonlocal applies
+        applies += 1
+        return float(J(x))
+
+    J0 = eval_J(m)
+    gTp = float(np.asarray(g_vec, dtype=np.float64) @ p)
+    hs, Rs, floors = [], [], []
+    for j in range(N_HALVINGS + 1):
+        h = H0 / (2 ** j)
+        Jh = eval_J(m + h * p)
+        if not (math.isfinite(Jh) and math.isfinite(J0)):
+            return {"label": label, "verdict": "INVALID",
+                    "reason": "non-finite objective", "objective_applies": applies}
+        hs.append(h)
+        Rs.append(abs(Jh - J0 - h * gTp))
+        floors.append(FLOOR_FACTOR * EPS64 * max(abs(J0), abs(Jh)))
+    if applies > COST_CAP:
+        raise RuntimeError(f"{label}: {applies} applies exceeds the frozen cap {COST_CAP}")
+
+    usable = [bool(Rs[j] > floors[j]) for j in range(len(Rs))]
+    if False in usable:                     # contiguity: truncate at first unusable rung
+        first_bad = usable.index(False)
+        for j in range(first_bad, len(usable)):
+            usable[j] = False
+    # plateau: first successive pair of then-usable rungs whose residual change is
+    # slower than the frozen ratio; rungs from the plateau onward are unusable.
+    plateau_at = None
+    for j in range(len(Rs) - 1):
+        if usable[j] and usable[j + 1] and Rs[j + 1] > 0 \
+                and (Rs[j] / Rs[j + 1]) < PLATEAU_RATIO:
+            plateau_at = j + 1
+            break
+    if plateau_at is not None:
+        for j in range(plateau_at, len(usable)):
+            usable[j] = False
+    n_use = sum(usable)
+
+    pair_orders = [
+        {"between": [j, j + 1],
+         "order": (math.log2(Rs[j] / Rs[j + 1]) if Rs[j + 1] > 0 else None),
+         "usable": usable[j] and usable[j + 1]}
+        for j in range(len(Rs) - 1)]
+    fit = None
+    if n_use >= 2:
+        xs = [math.log2(hs[j]) for j in range(len(hs)) if usable[j]]
+        ys = [math.log2(Rs[j]) for j in range(len(hs)) if usable[j]]
+        xb, yb = sum(xs) / len(xs), sum(ys) / len(ys)
+        denom = sum((x - xb) ** 2 for x in xs)
+        fit = sum((x - xb) * (y - yb) for x, y in zip(xs, ys)) / denom if denom else None
+
+    use_pairs = [po["order"] for po in pair_orders if po["usable"] and po["order"] is not None]
+    if plateau_at is not None and n_use < 3:
+        verdict = "INCONCLUSIVE"
+    elif use_pairs and n_use >= 3 and all(o >= PASS_MIN for o in use_pairs):
+        verdict = "PASS"
+    elif fit is not None and fit <= FAIL_MAX and n_use >= 3:
+        verdict = "FAIL"
+    else:
+        verdict = "INCONCLUSIVE"
+    return {"label": label, "h": hs, "R": Rs, "floor": floors, "usable": usable,
+            "plateau_at": plateau_at, "n_usable": n_use,
+            "pair_orders": pair_orders, "fitted_order": fit, "verdict": verdict,
+            "objective_applies": applies,
+            "gradient_calls": "1 per subject, shared across its directions",
+            "J0": J0, "gTp": gTp}
+
+
 def run_check(J, g, m, directions: dict) -> dict:
     """Core check over callables; the CLI wraps this with URL clients.
     directions: name -> vector (unnormalized; sweep normalizes)."""
-    from experiments.taylor_probe.run_taylor import H0, N_HALVINGS, sweep
     m = np.asarray(m, dtype=np.float64)
     gv = g(m)
     out = {"point": m.tolist(), "supplied_gradient": gv.tolist(),
@@ -178,13 +269,15 @@ def run_check(J, g, m, directions: dict) -> dict:
         v.get("objective_applies", 0) for v in out["directions"].values())
     out["limitation"] = ("finitely many directions at one point; NOT a proof of "
                          "global gradient correctness. Near a stationary point the "
-                         "test loses power (see the committed prototype record).")
+                         "test loses power, because the term it measures vanishes with "
+                         "the gradient itself.")
     out["meta"] = {
         "schema_version": SCHEMA_VERSION,
         "checker_commit": checker_version(),
         "point_dimension": int(m.size),
         "direction_names": sorted(out["directions"]),
-        # Read from the harness, never retyped: one source of truth for the schedule.
+        # Read from the frozen constants, never retyped, so a record cannot disagree with
+        # the schedule that produced it.
         "step_schedule": {"h0": H0, "rule": "h_j = h0 / 2**j", "n_rungs": N_HALVINGS + 1},
     }
     out["recommended_next"] = {

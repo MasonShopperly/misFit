@@ -194,17 +194,18 @@ def main() -> int:
         res_r = minimize(fg_rigid, x0, jac=True, method="L-BFGS-B",
                          bounds=[(-TWIST_BOUND, TWIST_BOUND)] * 3 + [(S_FLOOR, S_CEIL)] * 3,
                          options={"maxiter": 60, "ftol": 1e-12})
-        # scored on the TRUE coupled objective, which is the only fair comparison
-        j_r_true = served_gradient(res_r.x, V, cdi_ref, mass_ref, CL_TARGET)[0]
+        # scored on the coupled objective, which is the only fair comparison: the aerodynamic-only
+        # arm optimized a different objective from the one both arms are scored against.
+        j_r_coupled = served_gradient(res_r.x, V, cdi_ref, mass_ref, CL_TARGET)[0]
         st_r = coupled_forward(res_r.x[:3], res_r.x[3:],
                                float(A.trim_alpha(W, jnp.asarray(res_r.x[:3]),
                                                   jnp.asarray(res_r.x[3:]), V, CL_TARGET,
                                                   A.solve_coupled)), V)
         qd_r = float(A.divergence_q(W, jnp.asarray(res_r.x[3:])))
-        print(f"    its own objective {res_r.fun:.6f}; scored coupled {j_r_true:.6f}  "
+        print(f"    its own objective {res_r.fun:.6f}; scored coupled {j_r_coupled:.6f}  "
               f"CDi {st_r['cdi']:.6f}  mass {st_r['mass']:.4f}  "
               f"q/q_D {0.5 * RHO * V ** 2 / qd_r:.3f}")
-        out["aero_only"] = {"J_own": float(res_r.fun), "J_coupled": float(j_r_true),
+        out["aero_only"] = {"J_own": float(res_r.fun), "J_coupled": float(j_r_coupled),
                             "x": res_r.x.tolist(), "cdi": st_r["cdi"], "mass": st_r["mass"],
                             "cl": st_r["cl"], "q_over_qd": 0.5 * RHO * V ** 2 / qd_r,
                             "nit": int(res_r.nit),

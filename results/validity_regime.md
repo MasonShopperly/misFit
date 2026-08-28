@@ -72,7 +72,7 @@ invert it.**
 The mechanism is visible in one column of the record. At fixed lift the rigid objective contains no
 dynamic pressure at all, so **‖g_rigid‖ = 3.7250 at every speed, spread exactly 0.0** — the rigid
 provider returns the *same vector* for every flight condition the aircraft will ever see. Its error
-is therefore a fixed quantity, while the true coupled gradient shrinks as the design approaches the
+is therefore a fixed quantity, while the coupled gradient shrinks as the design approaches the
 coupled optimum. A fixed error dominates a shrinking signal. The place where that happens is the
 last neighbourhood an optimizer visits and the only one where the design decision is actually
 taken.
@@ -85,7 +85,7 @@ taken.
   wrong late, and the transition is governed by *both* dynamic pressure and proximity to the coupled
   optimum.
 - The rigid provider is insensitive to flight condition by construction, measured, spread 0.0.
-- Following it from the committed design at 80 m/s **increases** the true coupled objective:
+- Following it from the committed design at 80 m/s **increases** the coupled objective:
   +1.116e−03 against −5.345e−04 for the coupled direction, on a step of 0.005.
 - Direction and magnitude are different failures. At the design condition ‖g_r‖/‖g_c‖ is 34.7 at the
   committed design and **0.37 at the neutral one** — the 34.7 is an artifact of standing at an
@@ -122,14 +122,14 @@ that simplifies §4 rather than weakening it. **The two ingredients are the nume
 denominator of a single quantity this project was already computing and not reporting:**
 
 ```
-    e = g_cheap - g_true        rel = ||e|| / ||g_true||
-    rel < 1   =>   g_cheap . g_true  >=  ||g_true||^2 - ||e|| ||g_true||  >  0
+    e = g_cheap - g_coupled     rel = ||e|| / ||g_coupled||
+    rel < 1   =>   g_cheap . g_coupled >= ||g_coupled||^2 - ||e|| ||g_coupled|| > 0
 ```
 
 — two lines, and the cheap gradient is still a descent direction. That is the relative-gradient-error
 condition of **Carter, *SIAM J. Numer. Anal.* 28(1):251–265 (1991)**, already in this
 project's source ledger for a different purpose. Coupling grows `‖e‖`; proximity to the coupled
-optimum shrinks `‖g_true‖`. One ratio, two ways to move it.
+optimum shrinks `‖g_coupled‖`. One ratio, two ways to move it.
 
 It predicts both controls exactly, from the committed record:
 
@@ -169,7 +169,7 @@ and **the one predeclared from this project's own mechanism account is anti-corr
 than chance.
 
 §7 says why, and it is not a failure of imagination. Every one of the four is a function of
-operating-point state alone, and the governing quantity has `‖g_true‖` in its denominator — a
+operating-point state alone, and the governing quantity has `‖g_coupled‖` in its denominator — a
 design-space quantity no operating-point heuristic can see. The predictor that would work needs the
 coupled gradient you were trying to avoid computing. That is the argument for a derivative-level
 check at the composition boundary, and it is the one thing in this study that held up unchanged.

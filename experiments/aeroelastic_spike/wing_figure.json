@@ -13,7 +13,7 @@
  },
  "structure_ratio": 1.0,
  "aero_only_self_scored": 0.9344712762273999,
- "aero_only_true_scored": 1.085122745063561,
+ "aero_only_coupled_scored": 1.085122745063561,
  "coupled_scored": 0.9336175307578589,
  "aero_only_worse_pct": 16.22776022454491,
  "aero_only_drag_excess_pct": 19.93981140438048,

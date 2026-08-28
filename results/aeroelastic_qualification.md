@@ -47,7 +47,9 @@ acting on the answer is worth.
 
 ## Part 2 — no predeclared physics comparator predicts the invalid region
 
-Scored against the committed validity map's firing set: **31 firing of 289 designs.**
+Scored against the committed validity map's firing set: **31 firing of 289 designs.** The map is
+produced by [`validity_map.py`](../experiments/aeroelastic_spike/validity_map.py); a re-run
+reproduces all 289 classifications and both counts.
 
 | comparator | threshold and source | TP | FP | FN | TN | accuracy | needs |
 |---|---|---|---|---|---|---|---|
@@ -80,5 +82,6 @@ qualify a provider**, not every iteration to time a switch.
 ## Reproduce
 
 ```bash
+.venv/bin/python experiments/aeroelastic_spike/validity_map.py    # the firing set, ~13 min
 .venv/bin/python experiments/aeroelastic_spike/qualification.py   # ~4 min
 ```

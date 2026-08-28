@@ -15,7 +15,7 @@ separated before that number is allowed to carry an argument:
                   direction and disagree by an order of magnitude in length, which changes the step
                   a line search takes and nothing about whether it is downhill.
     consequence   what a real step actually does. Move a fixed distance along -g_r and along -g_c
-                  and evaluate the TRUE coupled objective at both. This is the only column that
+                  and evaluate the coupled objective at both. This is the only column that
                   answers "does the approximation remain operationally adequate", because it is the
                   only one measured on the objective rather than on a gradient.
 
@@ -92,7 +92,7 @@ def segment(x_a, x_b, v):
     """cos along the straight line from one design to another, at ONE fixed flight condition.
 
     The speed sweep cannot separate two explanations of a collapsing cosine: stronger coupling, or
-    standing nearer the coupled optimum where the true gradient is small and the rigid provider's
+    standing nearer the coupled optimum where the coupled gradient is small and the rigid provider's
     fixed error dominates it. Holding the flight condition fixed and moving the design separates
     them, and the answer decides what the project is allowed to claim.
     """
@@ -172,7 +172,7 @@ def main() -> int:
     print(f"\n  THE RIGID PROVIDER DOES NOT MOVE. ||g_r|| = {rows[0]['norm_rigid']:.4f} at every "
           f"speed (spread {nr_const:.2e}): at fixed C_L the rigid objective has no dynamic")
     print("  pressure in it at all. The provider gives one answer for every flight condition,")
-    print("  while the true coupled gradient rotates through 180 degrees.")
+    print("  while the coupled gradient rotates through 180 degrees.")
     print(f"\n  DIRECTION.  cos = {lo['cos']:.5f} at q/q_D = {lo['q_over_qd']:.3f}, "
           f"{des['cos']:.4f} at the design condition {des['q_over_qd']:.3f}, "
           f"{hi['cos']:.4f} at {hi['q_over_qd']:.3f}.")
@@ -202,7 +202,7 @@ def main() -> int:
     print("  step along the rigid direction still decreases the coupled objective. So dynamic")
     print("  pressure alone does not destroy the rigid gradient's usefulness on this wing.")
     print("  The collapse needs the second ingredient, and the proximity block shows it: the")
-    print("  rigid provider's error is a fixed vector, so it dominates precisely where the true")
+    print("  rigid provider's error is a fixed vector, so it dominates precisely where the coupled")
     print("  gradient has become small -- at the coupled optimum, which is the last place an")
     print("  optimizer visits and the only place the design decision is actually taken.")
 

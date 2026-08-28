@@ -10,20 +10,19 @@
 # (plain `python -m venv .venv && .venv/bin/pip install -r requirements.txt` works too; `uv` is
 # what was used here and is faster.)
 
-# --- the four third-party packages the checking and figure code imports, and nothing else.
+# --- the four third-party packages the checking and figure code needs, and nothing else. PyYAML is
+#     not imported by tracked code; the runtime parses each component's `tesseract_config.yaml`.
 numpy==2.4.6
 matplotlib==3.11.1
 PyYAML==6.0.3
 tesseract-core[runtime]==1.11.0
 
 # --- required additionally by the experiment drivers and the served components.
-#     jax_enable_x64 is set in code (submission/kernel/pde.py), not here: JAX defaults to float32
-#     on this platform and float64 is load-bearing for the finite-difference probe.
+#     jax_enable_x64 is set in code (experiments/aeroelastic_spike/aero_struct.py and a1_aero's
+#     tesseract_api.py), not here: JAX defaults to float32 on this platform, and float64 is
+#     load-bearing for the finite-difference probes, whose remainders run near the machine floor.
 jax==0.10.2
 jaxlib==0.10.2
 equinox==0.13.8
 pydantic==2.13.4
 scipy==1.17.1
-
-# --- installed in the original environment, not imported by any file here.
-tesseract-jax==0.4.0

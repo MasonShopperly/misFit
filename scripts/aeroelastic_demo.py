@@ -138,7 +138,7 @@ def replay(served_path: Path | None = None, native_path: Path | None = None) -> 
     print(f"  Hold the condition fixed and walk toward the coupled optimum instead and the cosine")
     print(f"  reaches {min(r['cos'] for r in seg):.5f}: the approximate provider's error is a fixed "
           f"vector, so it")
-    print(f"  dominates where the true gradient has become small — the endgame, not the start.")
+    print(f"  dominates where the coupled gradient has become small — the endgame, not the start.")
     print("\n  Reduced-order model — lifting line plus torsion beam, static aeroelasticity only.")
     print("  One wing, one objective, six design variables. Not a benchmark and not a law.")
 
