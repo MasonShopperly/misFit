@@ -1,4 +1,4 @@
-# Packaging for `tesseract build experiments/aeroelastic_spike/s1_structure`.
+# Packaging for `tesseract build aeroelastic/s1_structure`.
 name: "struct-s1"
 version: "0.1.0"
 description: "Cantilever torsion beam with an adjoint derived by hand in NumPy. Exposes apply and derivative endpoints; supplies the structural half of the coupled aeroelastic pair."

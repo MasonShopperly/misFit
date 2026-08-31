@@ -42,12 +42,14 @@ CENTRAL difference cancels the curvature term identically and reports the error 
 the stencil would invalidate the committed record this produced, so the defect is disclosed and
 bounded rather than quietly patched.
 
-WHERE THIS SITS. It is not the submission's qualification route. That is the platform's own
-`tesseract-runtime check-gradients` run against the composed Tesseract `coupled.C1`, with stock
-`scipy.optimize.check_grad` as a two-evaluation second opinion; this tool costs 12 or 24 objective
-applies where those cost 13 and 2, and its one-sided remainder carries the defect above. It is kept
-because Part 1 of `experiments/aeroelastic_spike/qualification.py` was produced by it, and
-reproducing that record requires it unchanged.
+WHERE THIS SITS. It is NOT the submission's qualification route, and nothing about it is claimed as
+new -- the mechanism is dolfin-adjoint's `taylor_test` criterion, itself MINPACK-1 `chkder` (1980)
+with an h-ladder attached, and `scipy.optimize.check_grad` answers the same question in two
+evaluations. The submission qualifies through the platform's own `tesseract-runtime
+check-gradients`, run against the composed Tesseract `coupled.C1`
+(`results/native_composed_check.md`). This file ships for one reason: two committed records --
+`aeroelastic/served_optimize.json` step 1 and Part 1 of `aeroelastic/qualification.json` -- were
+produced by it, and reproducing them requires it unchanged.
 """
 from __future__ import annotations
 

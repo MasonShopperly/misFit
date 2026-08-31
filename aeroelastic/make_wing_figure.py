@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """The application figure: two wings, and where the aerodynamic-only gradient stops describing one.
 
-Every number is read from committed evidence -- `baseline_matrix.json` for the two designs -- and
+Every number is read from committed evidence -- `served_optimize.json` for the two designs -- and
 the wing states are recomputed from those designs by the same solver the experiments used. The
 bottom panel is a gradient-validity flight recorder along the straight path between the two
 designs, which is the question worth answering: does the simplified gradient fail somewhere the
 optimizer must actually go?
 
-    .venv/bin/python experiments/aeroelastic_spike/make_wing_figure.py
+    .venv/bin/python aeroelastic/make_wing_figure.py
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ import numpy as np                                                        # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from pilot import CL_TARGET, H_FD, V, W_MASS, _terms, refs                # noqa: E402
+from model import CL_TARGET, H_FD, V, W_MASS, _terms, refs                # noqa: E402
 
 W = Wing()
 OUT = ROOT / "docs" / "figures" / "aeroelastic_wings.png"

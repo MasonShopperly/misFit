@@ -1,7 +1,7 @@
 # Reproduce
 
-Everything here runs from a fresh clone, on CPU, without Docker. Python 3.11; every dependency is
-pinned to the version that produced the committed numbers.
+Everything here runs from a fresh clone, on CPU, without Docker. Python 3.11; the direct Python
+dependencies are pinned in `requirements.txt` to the versions used for the committed runs.
 
 ```bash
 git clone https://github.com/MasonShopperly/misFit && cd misFit
@@ -18,9 +18,9 @@ design with, the two controls that isolate it, and the four predeclared comparat
 predict it.
 
 ```bash
-.venv/bin/python experiments/aeroelastic_spike/validity_map.py      # the 289-design sweep, ~13 min
-.venv/bin/python experiments/aeroelastic_spike/validity_regime.py   # the boundary and its two controls
-.venv/bin/python experiments/aeroelastic_spike/qualification.py     # the four predeclared comparators
+.venv/bin/python aeroelastic/validity_map.py      # the 289-design sweep, ~13 min
+.venv/bin/python aeroelastic/validity_regime.py   # the boundary and its two controls
+.venv/bin/python aeroelastic/qualification.py     # the four predeclared comparators
 ```
 
 `validity_map.py` is the sweep behind the headline counts: 289 designs on a 17×17 grid of tip twist
@@ -30,7 +30,7 @@ the rigid descent direction. It prints the map and the summary and **writes noth
 and compare:
 
 ```bash
-.venv/bin/python experiments/aeroelastic_spike/validity_map.py --out /tmp/validity_map.json
+.venv/bin/python aeroelastic/validity_map.py --out /tmp/validity_map.json
 ```
 
 Re-run on the machine of record, all 289 firing classifications and both counts came back
@@ -40,9 +40,11 @@ so no cell is close to reclassifying.
 
 `validity_regime.py` sweeps flight condition at two designs and walks the design segment at two
 fixed conditions, writing the record the front-page figure is rendered from. `qualification.py`
-scores the four comparators against those 289 designs at thresholds fixed before any
-of them was evaluated. All three run in process against the committed model; none binds a
-port. Reports: [`results/validity_regime.md`](../results/validity_regime.md) ·
+scores the four comparators against those 289 designs at thresholds frozen before any of them was
+evaluated; the thresholds and their motivations are tabulated in
+[`results/aeroelastic_qualification.md`](../results/aeroelastic_qualification.md). All three run in
+process against the committed model; none binds a port. Reports:
+[`results/validity_regime.md`](../results/validity_regime.md) ·
 [`results/aeroelastic_qualification.md`](../results/aeroelastic_qualification.md).
 
 ## The application
@@ -52,7 +54,7 @@ port. Reports: [`results/validity_regime.md`](../results/validity_regime.md) ·
 .venv/bin/python scripts/aeroelastic_demo.py --live   # serve both components and recompute, ~18 min
 ```
 
-**The replay is the one command to run first.** It prints the coupled problem, the four-way
+**The replay is the one command to run first.** It prints the coupled problem, the composed
 qualification table, the optimized wing, the aerodynamic-only comparison and the endpoint counts,
 labelling every section with where its numbers came from. It reads committed JSON: no solver, no
 server, no port, and safe to run repeatedly.
@@ -83,26 +85,29 @@ against planted cases in about a second, without serving anything.
 ## The composition, checked
 
 ```bash
-.venv/bin/python experiments/aeroelastic_spike/validate.py                   # closed-form checks
-.venv/bin/python experiments/aeroelastic_spike/verify_adjoint.py             # the hand adjoint, three ways
-.venv/bin/python experiments/aeroelastic_spike/run_native_composed_check.py  # C1 + check-gradients
-.venv/bin/python scripts/check_native_composed.py                            # verify the committed record
+.venv/bin/python aeroelastic/validate.py                   # closed-form checks
+.venv/bin/python aeroelastic/verify_adjoint.py             # the hand adjoint, three ways
+.venv/bin/python aeroelastic/run_served.py                 # the served vertical, forward and back
+.venv/bin/python aeroelastic/run_native_composed_check.py  # coupled.C1 + check-gradients
+.venv/bin/python scripts/check_native_composed.py          # verify the committed record
 ```
 
 `verify_adjoint.py` checks `struct.S1`'s hand-derived adjoint against the dot-product identity,
-against finite differences, and against a JAX reference. `run_native_composed_check.py` serves
-`coupled.C1` and runs the platform's own `tesseract-runtime check-gradients` against it — the
-experiment behind [`results/native_composed_check.md`](../results/native_composed_check.md), planned before the composed
-component existed. `check_native_composed.py` re-derives every number in that report from
-the committed record and fails if any disagrees; it needs no ports and takes under a second.
-
+against finite differences, and against a JAX reference. `run_served.py` runs the coupled forward
+solve and the transposed coupled adjoint across HTTP and compares both against a monolithic
+in-process reference — the 1.6e-12 and 9.0e-11 agreements. `run_native_composed_check.py` serves
+`coupled.C1` and runs the platform's own `tesseract-runtime check-gradients` against it, the
+experiment behind [`results/native_composed_check.md`](../results/native_composed_check.md), with
+its points and settings fixed before the composed component existed. `check_native_composed.py`
+re-derives every number in that report from the committed record and fails if any disagrees; it
+needs no ports and takes under a second.
 
 ## Regenerate what is published
 
 ```bash
-.venv/bin/python experiments/aeroelastic_spike/run_served_optimize.py   # rewrites served_optimize.json
-.venv/bin/python scripts/make_media.py                                  # every figure but the wing panel
-.venv/bin/python experiments/aeroelastic_spike/make_wing_figure.py      # docs/figures/aeroelastic_wings.png
+.venv/bin/python aeroelastic/run_served_optimize.py   # rewrites served_optimize.json
+.venv/bin/python scripts/make_media.py                # every figure but the wing panel
+.venv/bin/python aeroelastic/make_wing_figure.py      # docs/figures/aeroelastic_wings.png
 ```
 
 `run_served_optimize.py` binds ports 8811 and 8812 and takes several minutes. The figure generators
@@ -154,7 +159,15 @@ binds nothing: it is loaded in process through `TESSERACT_API_PATH`, exactly as 
 checker loads any component, and reaches `aero.A1` and `struct.S1` over those two ports like any
 other client. Run one live path at a time.
 
-## What is not here
+## Repository map
 
-The wider optimizer study is not included. `experiments/phase3a/` and `experiments/phase3b/` hold the
-trust-region optimizer the runs above use, unchanged.
+| path | what it is |
+|---|---|
+| `aeroelastic/a1_aero`, `s1_structure`, `c1_coupled` | the three Tesseracts: API, config and requirements each |
+| `aeroelastic/aero_struct.py`, `model.py` | the physics, and the reference wing and objective every experiment shares |
+| `aeroelastic/*.py` | the experiment drivers, one per result |
+| `aeroelastic/*.json` | the committed records those drivers produced |
+| `scripts/` | the demo, the record verifier, the figure generators, and the Taylor-ladder check two committed records were produced with |
+| `results/` | one report per result, each stating what it does not show |
+| `docs/figures/` | the published figures and a text equivalent for each |
+| `docs/media/` | the demo video |

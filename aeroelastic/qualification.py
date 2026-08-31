@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Cross-component qualification, and whether a physics heuristic replaces it.
 
-Points and thresholds were fixed before this ran.
+Points and thresholds were frozen BEFORE this ran; they are tabulated in
+results/aeroelastic_qualification.md.
 
 Part 1 drives `scripts/misfit_check.run_check` -- the SHIPPED check, not a reimplementation -- over
 four pairs at six predeclared design points. What differs from the CLI is the transport: the
@@ -13,7 +14,7 @@ Part 2 scores four predeclared physics comparators against the committed validit
 If one of them discriminates as well as the checker for less, misFit's role narrows and that is
 reported at equal prominence.
 
-    .venv/bin/python experiments/aeroelastic_spike/qualification.py
+    .venv/bin/python aeroelastic/qualification.py
 """
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ import numpy as np                                                        # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from pilot import CL_TARGET, V, W_MASS, _terms, refs                      # noqa: E402
+from model import CL_TARGET, V, W_MASS, _terms, refs                      # noqa: E402
 from scripts.misfit_check import run_check                                # noqa: E402
 
 W = Wing()

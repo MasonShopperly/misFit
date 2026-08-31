@@ -4,7 +4,8 @@ The submission's primary application. Two served Tesseracts hold the two halves 
 aeroelastic problem; a cross-component check qualifies the gradient providers once; the verified
 coupled gradient then tailors the wing.
 
-Every number below is recomputed by the scripts named at the foot of this report.
+Every number below comes from a committed record and is recomputed by the scripts named at the foot
+of this report.
 
 ## Model
 
@@ -96,14 +97,8 @@ falls below the same η₁ = 0.01 the diagnostic uses, not merely below zero —
 reaches −24.4 at the left endpoint, where that gradient sits at its own optimum and the ratio is
 ill-conditioned.
 
-## Role selection
-
-**Live per-iteration checking was evaluated and rejected for this application.** It costs +108 %
-against a blind switch when a coupled adjoint is available and +30.4 % when it is not, because the
-approximate gradient reaches the reference design on 0 of 6 starts — so the switch should happen
-immediately and a diagnostic that decides *when* costs more than the answer is worth. A one-time
-provider qualification was retained. Full matrix:
-`aeroelastic_baseline_matrix.md`.
+The pairing is qualified once, before the optimizer starts, rather than re-checked at each
+iteration. Nothing here measures whether re-checking would be worth its cost.
 
 ## Optimization result
 
@@ -142,30 +137,27 @@ L-BFGS-B with box bounds, every objective and gradient crossing the service boun
   stability constraint.
 - **Qualification is local and directional.** It certifies the pairing at the points and directions
   tested. It is not a proof of global correctness.
-- **No cost advantage is claimed for continuous checking**; the opposite was measured.
 - **No novelty is claimed for the aerostructural solver.** OpenAeroStruct and MACH-Aero already do
   coupled aerostructural optimisation with analytic coupled adjoints.
-- **No container image was built.** Components are served process-level via `tesseract-runtime`.
-  - **Update, 2026-08-09.** Both headline components now build with
-    `tesseract build`, serve as containers with the port published, and return values matching the
-    source they were built from at exactly zero relative error over six checks. Still true: the
-    demo path serves process-level, the four-component build path has never run end to
-    end, and no image has been pushed anywhere.
+- **The reproduction path serves process-level.** `aero.A1` and `struct.S1` both build with
+  `tesseract build` and serve as containers with the port published, returning values matching the
+  source they were built from at exactly zero relative error over six checks. Every path in this
+  repository nevertheless serves them process-level through `tesseract-runtime`, so the container
+  route is not the one these numbers came from, and no image has been pushed anywhere.
 
 ## Reproduce
 
 ```bash
 .venv/bin/python scripts/aeroelastic_demo.py                       # replay, under a second
 .venv/bin/python scripts/aeroelastic_demo.py --live                # serve, qualify, optimize
-.venv/bin/python experiments/aeroelastic_spike/validate.py         # closed-form checks
-.venv/bin/python experiments/aeroelastic_spike/verify_adjoint.py   # the hand adjoint, three ways
-.venv/bin/python experiments/aeroelastic_spike/qualification.py    # the four pairs
+.venv/bin/python aeroelastic/validate.py         # closed-form checks
+.venv/bin/python aeroelastic/verify_adjoint.py   # the hand adjoint, three ways
+.venv/bin/python aeroelastic/qualification.py    # the four pairs
 ```
 
 ## Evidence
 
-`aeroelastic_baseline_matrix.md` ·
 [`aeroelastic_qualification.md`](aeroelastic_qualification.md) ·
-`aeroelastic_served_vertical.md` ·
-decision ·
-sources
+[`validity_regime.md`](validity_regime.md) ·
+[`native_composed_check.md`](native_composed_check.md) ·
+[sources](../technical_writeup.md#sources)

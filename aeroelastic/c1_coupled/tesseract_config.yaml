@@ -1,4 +1,4 @@
-# Packaging for `tesseract build experiments/aeroelastic_spike/c1_coupled`.
+# Packaging for `tesseract build aeroelastic/c1_coupled`.
 # The build context is a copytree of THIS directory. It stays api + config + requirements because
 # there is nothing else to carry: this component holds no physics and no shared model file. That is
 # the point of it -- aero_struct.py is package_data for A1 and S1 and is deliberately absent here.

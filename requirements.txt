@@ -18,7 +18,7 @@ PyYAML==6.0.3
 tesseract-core[runtime]==1.11.0
 
 # --- required additionally by the experiment drivers and the served components.
-#     jax_enable_x64 is set in code (experiments/aeroelastic_spike/aero_struct.py and a1_aero's
+#     jax_enable_x64 is set in code (aeroelastic/aero_struct.py and a1_aero's
 #     tesseract_api.py), not here: JAX defaults to float32 on this platform, and float64 is
 #     load-bearing for the finite-difference probes, whose remainders run near the machine floor.
 jax==0.10.2

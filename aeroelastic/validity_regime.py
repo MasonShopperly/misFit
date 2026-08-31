@@ -27,7 +27,7 @@ fraction and not as an angle.
 Both designs come from the committed record; nothing is re-optimized. Only the operating point
 moves, so every row is the same wing at a different flight condition.
 
-    .venv/bin/python experiments/aeroelastic_spike/validity_regime.py
+    .venv/bin/python aeroelastic/validity_regime.py
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ import numpy as np                                                        # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from pilot import CL_TARGET, W_MASS, refs                                 # noqa: E402
+from model import CL_TARGET, W_MASS, refs                                 # noqa: E402
 
 W = Wing()
 # Fixed before any row was read. Two lengths, so no conclusion rests on one arbitrary step.

@@ -23,11 +23,11 @@ The two axes control how much elastic twist competes with the twist the designer
 geometric twist (washout is negative) against uniform log stiffness ratio. Both are fixed in this
 file, as is ETA_1.
 
-The directional derivative is a central difference with H_FD from `pilot.py`, so each cell costs
+The directional derivative is a central difference with H_FD from `model.py`, so each cell costs
 two coupled objective applies plus two reverse-mode gradients.
 
-    .venv/bin/python experiments/aeroelastic_spike/validity_map.py
-    .venv/bin/python experiments/aeroelastic_spike/validity_map.py --out /tmp/validity_map.json
+    .venv/bin/python aeroelastic/validity_map.py
+    .venv/bin/python aeroelastic/validity_map.py --out /tmp/validity_map.json
 
 Without `--out` nothing is written, so the committed record is only overwritten when it is named
 explicitly.
@@ -47,7 +47,7 @@ import jax                                                                # noqa
 import jax.numpy as jnp                                                   # noqa: E402
 import numpy as np                                                        # noqa: E402
 
-from pilot import H_FD, W_MASS, _terms, refs                              # noqa: E402
+from model import H_FD, W_MASS, _terms, refs                              # noqa: E402
 
 ETA_1 = 0.01
 TIPS = np.linspace(-0.10, 0.06, 17)        # rad of tip geometric twist

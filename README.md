@@ -12,10 +12,10 @@ far into the flexible problem it can be carried before it starts doing damage.
 
 misFit maps that boundary on one wing. It sweeps 289 designs, computes both the rigid and the
 coupled gradient at each, and records where a step along the rigid one stops paying. Of those 289
-designs, 31 fail. Four warning signs predeclared from the aeroelastic literature were scored against
-that map, and none of them locates the 31. The paired optimization driven by the rigid-wing gradient
-converges in the same part of the design space, ending on a wing 16.2 % worse on the coupled
-objective while its own model reports success.
+designs, 31 fail. Four physically motivated warning signs were predeclared, with their thresholds
+fixed before scoring, and none of them locates the 31. The paired optimization driven by the rigid
+gradient converges in the same part of the design space, ending on a wing 16.2 % worse on the
+coupled objective while its own model reports success.
 
 The measurement needs a trustworthy coupled gradient to measure against. That comes from two solvers
 written independently and differentiated by completely different means, JAX autodiff on the
@@ -29,6 +29,9 @@ assembled from their calls without rewriting either solver into the other's diff
 
 [Problem](#problem) · [Result](#result) · [Why Tesseract](#why-tesseract) ·
 [Implementation](#implementation) · [Reproduce](#reproduce) · [Limitations](#limitations)
+
+[Demo video — 4:05](docs/media/misfit-demo.mp4), silent, every number drawn from the committed
+records.
 
 ![Three panels. Top left: wing twist from root to tip, with the built-in shape falling to about
 minus six degrees at the tip and the in-flight shape held near minus one, the air twisting the wing
@@ -85,14 +88,18 @@ and standing near the coupled optimum shrinks the denominator, so neither factor
 ratio past one. The record bears this out: the ratio peaks at 0.75 at the generic design and never
 loses descent, and passes one at `q/q_D` = 0.49 at the optimized design.
 
-Four comparators were predeclared from stated sources in the aeroelastic literature and scored
-against all 289 designs: dynamic-pressure ratio at 0.80, maximum elastic twist at 5°,
-twist-cancellation ratio at 1.0, and load redistribution at 0.25. Thresholds were frozen before
-scoring and none was adjusted afterwards. None of the four discriminates. The best fires on 9 of the
-31 bad designs and raises 42 false alarms, reaching a Matthews correlation of 0.1035 against a
-10.7 % base rate. The comparator taken from this study's own account of the mechanism scored worst.
-All four are functions of operating-point state, while the governing ratio has a design-space
-quantity in its denominator that no operating-point heuristic can see.
+Four comparators were predeclared and scored against all 289 designs: dynamic-pressure ratio at
+0.80, maximum elastic twist at 5°, twist-cancellation ratio at 1.0, and load redistribution at 0.25.
+Each threshold has a stated physical motivation rather than a citation behind the number — a
+conventional divergence margin, the small-angle limit of a linear twist model, a conventional limit
+on how far a load can move, and the mechanism this study itself proposed. All four were frozen
+before scoring and none was adjusted afterwards.
+
+None of the four discriminates. The best fires on 9 of the 31 bad designs and raises 42 false
+alarms, reaching a Matthews correlation of 0.1035 against a 10.7 % base rate. The comparator taken
+from this study's own account of the mechanism scored worst. All four read operating-point state,
+while the governing ratio has a design-space quantity in its denominator that operating-point state
+cannot observe — which accounts for these four scores without ruling out a better indicator.
 
 Two L-BFGS-B runs were made from a common start, one driven by each gradient, both to convergence.
 
@@ -119,15 +126,18 @@ structure. Every frame is a real coupled solve.](docs/figures/aeroelastic_morph.
 
 ## Why Tesseract
 
-Nothing in the aeroelastic mathematics requires Tesseract. All of this could be written as one
-monolithic Python program in a single differentiation framework.
+The two solvers were written independently and get their derivatives by incompatible means. The
+aerodynamics is JAX and differentiates by autodiff. The structure is a separate NumPy and SciPy
+solver whose JVP and VJP were derived by hand. Neither imports the other, neither shares a process,
+and there is no shared autodiff tape. Making a pair like that into one differentiable workflow
+normally means porting one solver into the other's differentiation stack, or writing the
+interoperability layer yourself.
 
-What Tesseract provides is a service boundary that both solvers can sit behind while keeping their
-own internals. The aerodynamics is JAX and differentiates by autodiff. The structure is NumPy and
-SciPy and differentiates by an adjoint derived by hand. Neither imports the other, neither shares a
-process, and there is no shared autodiff tape. Both expose the same apply/JVP/VJP-style contract,
-which is enough to assemble the coupled forward solve and the transposed coupled adjoint from their
-calls. Neither solver had to be ported into the other's differentiation stack.
+Tesseract is that layer. Both components expose the same apply/JVP/VJP-style contract, and that
+contract is enough to assemble the coupled forward solve and the transposed coupled adjoint from
+their calls, while each solver keeps its own internals and its own way of differentiating. The
+aeroelastic mathematics does not require any of this — it could be one monolithic program in a
+single framework. The heterogeneous workflow is what would not survive the port.
 
 The assembled objective goes behind the same interface. `coupled.C1` exposes the trimmed coupled
 objective and its total derivative as an ordinary Tesseract, so `tesseract-runtime check-gradients`
@@ -179,8 +189,8 @@ sampling. Details, including what those resample counts do and do not mean, are 
 
 ## Reproduce
 
-Python 3.11 on CPU, no Docker, no GPU. Every dependency is pinned to the version that produced the
-committed numbers.
+Python 3.11 on CPU, no Docker, no GPU. The direct Python dependencies are pinned in
+`requirements.txt` to the versions used for the committed runs.
 
 ```bash
 git clone https://github.com/MasonShopperly/misFit && cd misFit
@@ -195,13 +205,13 @@ uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python scripts/aeroelastic_demo.py
 
 # the 289-design sweep behind the 31 and the 30; prints the map, writes only with --out
-.venv/bin/python experiments/aeroelastic_spike/validity_map.py
+.venv/bin/python aeroelastic/validity_map.py
 
 # the boundary and its two controls, in process, a few minutes
-.venv/bin/python experiments/aeroelastic_spike/validity_regime.py
+.venv/bin/python aeroelastic/validity_regime.py
 
 # the four predeclared comparators against 289 designs
-.venv/bin/python experiments/aeroelastic_spike/qualification.py
+.venv/bin/python aeroelastic/qualification.py
 
 # serve both components, qualify the pairing, re-optimize, and compare against the record
 .venv/bin/python scripts/aeroelastic_demo.py --live
@@ -226,7 +236,7 @@ shows you what moved. `aeroelastic_demo.py --self-test` checks those comparison 
 planted cases in about a second.
 
 Figures re-render from the committed records with `scripts/make_media.py` and
-`experiments/aeroelastic_spike/make_wing_figure.py`. Three of the PNGs and the GIF come back
+`aeroelastic/make_wing_figure.py`. Three of the PNGs and the GIF come back
 visually identical but not byte-identical, with no plotted quantity moving, so regenerating them
 leaves those four files modified in your working tree. The PNGs differ on 43, 6 and 14 pixels by a
 single intensity level, which is anti-alias rounding. The GIF differs on 0.08 % of its pixels by up
@@ -265,15 +275,19 @@ Full reproduction route, including what changes in your working tree when you ru
 
 ## More detail
 
-- [Technical writeup](submission/technical_writeup.md), the 2–4 page submission document.
-- [Full reproduction route](docs/reproduce.md).
+- [Technical writeup](technical_writeup.md), the submission document, with the sources this work
+  leans on.
+- [Full reproduction route](docs/reproduce.md), including what changes in your working tree.
 - [Validity regime](results/validity_regime.md), the boundary and its two controls.
-- [Qualification](results/aeroelastic_qualification.md), the four predeclared comparators.
-- [Application result](results/aeroelastic_wing.md), the paired optimization.
-- [Composed derivative check](results/native_composed_check.md).
+- [Qualification](results/aeroelastic_qualification.md), the four predeclared comparators and the
+  thresholds they were frozen at.
+- [Application result](results/aeroelastic_wing.md), the model validation and the paired
+  optimization.
+- [Composed derivative check](results/native_composed_check.md), `coupled.C1` under
+  `check-gradients`.
 
-Reports in [`results/`](results/) are corrected by addition rather than by quiet edit, and each report states
-what it does not show.
+Each report states what it does not show, and every number in them is recomputed from a committed
+record rather than retyped.
 
 Apache-2.0 · [Tesseract Hackathon 2026](https://pasteurlabs.ai/tesseract-hackathon-2026/)
 (Pasteur Labs) · Track 02, Multi-physics and coupled systems

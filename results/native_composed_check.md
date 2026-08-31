@@ -1,13 +1,14 @@
 # The platform's own checker, asked the cross-component question
 
-**Verdict: `NATIVE_DISCRIMINATES`.** Run 2026-08-06, with the settings fixed before the component existed. Record:
-[`../experiments/aeroelastic_spike/native_composed_check.json`](../experiments/aeroelastic_spike/native_composed_check.json),
-re-validated by
+**Verdict: `NATIVE_DISCRIMINATES`.** Run 2026-08-06. The points, the pairings and the invocation
+parameters were frozen before the composed component existed. Record:
+[`../aeroelastic/native_composed_check.json`](../aeroelastic/native_composed_check.json),
+re-derived line by line by
 [`../scripts/check_native_composed.py`](../scripts/check_native_composed.py).
 
 ## 1. An earlier claim here was wrong
 
-Eight documents in this repository have said, in one form or another:
+The following was the assumption this experiment was built to test:
 
 > `tesseract-runtime check-gradients` compares a derivative endpoint against finite differences of
 > the **same module's** `apply`. It therefore cannot ask whether a derivative belongs to the
@@ -104,10 +105,10 @@ dimension — is the wrong argument here and this project must not make it.
   excluded: past divergence the partitioned fixed point does not converge, so the facade cannot
   evaluate the objective there at all. That is a limitation of partitioned coupling and of this
   experiment, not of the checker.
-- **Nothing about whether the native route beats the alternatives.** That comparison needs the
-  other routes run under the same conditions; it is
-  `three_route_comparison.md`.
-- **It does not rescue the custom Taylor ladder**, which is no longer used.
+- **Nothing about whether this route beats the alternatives.** Stock `scipy.optimize.check_grad`,
+  handed the same two served callables, reaches the same three verdicts in far fewer evaluations.
+  This experiment measures what the platform's own tool says about the assembled objective, not
+  which instrument is cheapest.
 
 ## 6. The first execution recorded nothing, and that is in the record
 
@@ -118,5 +119,6 @@ instance's totals. By the rule set beforehand — a facade that answers without 
 tested nothing — the coverage guard withheld the record rather than publishing nine invocations at
 zero calls.
 
-The counter fix and the raised `--max-failures` are recording-only changes, and that is not taken on trust. The driver now carries the first run's nine (verdict, failures,
-checks) triples as `PRIOR_RUN` and **fails if any of them fails to reproduce**. They all reproduced.
+The counter fix and the raised `--max-failures` are recording-only changes, and "recording-only" is
+an assertion until it is proved. The driver carries the first run's nine (verdict, failures, checks)
+triples as `PRIOR_RUN` and **fails if any of them fails to reproduce**. They all reproduced.

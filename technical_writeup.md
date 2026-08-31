@@ -4,7 +4,7 @@ Measuring where a rigid-wing aerodynamic gradient stops being a useful basis for
 flexible wing.
 
 Tesseract Hackathon 2026, Track 02 (multi-physics and coupled systems) · Apache-2.0 ·
-[repository](../README.md) · [reproduction route](../docs/reproduce.md)
+[repository](README.md) · [reproduction route](docs/reproduce.md)
 
 A wing deforms under the loads it carries, and the deformation changes those loads. Optimising such
 a wing from aerodynamics alone means differentiating a shape that does not deform. The gradient that
@@ -17,8 +17,9 @@ This study measures that on one reduced-order wing. Across 289 sampled designs, 
 rigid gradient returns less than 1 % of its own predicted first-order decrease on 31 of them, and on
 30 of those the coupled objective increases instead. Neither high dynamic pressure alone nor
 proximity to the coupled optimum alone produces that inversion; the two together do. Four warning
-signs predeclared from the aeroelastic literature were scored against the map and none locates the
-region. A paired optimization driven by the rigid gradient converges normally and reports success
+signs, predeclared with their thresholds fixed before scoring, were scored against the map and none
+locates the region. A paired optimization driven by the rigid gradient converges normally and
+reports success
 against its own model, ending on a wing 16.2 % worse on the coupled objective. The coupled reference
 it is measured against comes from two solvers written independently and differentiated by different
 means, composed across a Tesseract service boundary.
@@ -56,7 +57,7 @@ lifting-line lift reproduces to 1.4e-16 relative; Glauert's rectangular-wing ind
 reproduces across aspect ratios 4 to 10 with nothing fitted, 0.0676 at aspect ratio 8; strip-theory
 divergence reproduces to 1.1e-06 once the induced angle is removed, which is the reduction the
 closed form assumes, and restoring it raises the coupled divergence pressure by a factor of 1.291
-as finite-span theory requires ([ledger](../results/aeroelastic_wing.md)).
+as finite-span theory requires ([validation tables](results/aeroelastic_wing.md)).
 
 Two gradients of the objective are available. The **coupled** gradient accounts for the design
 changing the elastic twist, which changes the loads, which changes the twist again. The **rigid**
@@ -117,7 +118,7 @@ rigid gradient recommends.
 dynamic pressure: the optimized design plunges through zero, a generic design of the same stiffness
 never crosses. Right, walking the design toward the optimum at fixed flight condition: crosses zero
 at the design condition, dips to 0.67 and recovers at a fifth of divergence
-pressure.](../docs/figures/validity_regime.png)
+pressure.](docs/figures/validity_regime.png)
 
 A natural hypothesis is that increasing aeroelastic coupling alone drives the failure. The controls
 do not support that.
@@ -143,13 +144,18 @@ dynamic pressure at all, so the rigid gradient returns the same vector at every 
 ‖g_rigid‖ = 3.7250 across nineteen speeds, spread exactly 0.0. Its error is a fixed quantity while
 the coupled gradient shrinks toward stationarity, and a fixed error eventually dominates a shrinking
 signal. That occurs in the last neighbourhood an optimizer visits
-([sweep tables](../results/validity_regime.md)).
+([sweep tables](results/validity_regime.md)).
 
 ### 4.2 Predeclared heuristics
 
 If the boundary could be recognised from cheap operating-point state, measuring it would not be
-necessary. Four candidate indicators were taken from stated sources in the aeroelastic literature,
-given thresholds before scoring, and evaluated against all 289 designs.
+necessary. Four physically motivated indicators were predeclared and their thresholds fixed before
+the map was scored, then evaluated against all 289 designs. The motivations are stated rather than
+fitted: 0.80 of divergence pressure is a conventional flight margin, 5° is where a linear model of
+elastic twist stops being defensible, 0.25 is a conventional limit on how far a load can move before
+a rigid distribution is unrepresentative, and the twist-cancellation threshold of 1.0 came from this
+study's own account of the mechanism. None of the four is a numerical threshold established by a
+citation, and none was adjusted after scoring.
 
 | indicator | threshold | TP | FP | FN | TN | accuracy | MCC |
 |---|---|---|---|---|---|---|---|
@@ -162,14 +168,14 @@ None of the four discriminates. Each fires; none separates. Matthews correlation
 summary at a 10.7 % positive rate, and the best of the four reaches 0.1035. Accuracy is misleading
 here: the best comparator scores 0.7785 where a constant "never fires" scores 0.893. The indicator
 drawn from this study's own account of the mechanism is the weakest, anti-correlated at −0.2477.
-No threshold was adjusted after scoring.
 
-The result is structural rather than accidental. All four indicators read operating-point state,
-while the governing ratio has a design-space quantity in its denominator that no operating-point
-indicator can observe. Every one of them also requires the coupled state whose computation the rigid
-gradient was supposed to avoid. This is a statement about these four indicators on this validity
-map, not about aeroelasticity in general.
-Method and full tables: [`results/aeroelastic_qualification.md`](../results/aeroelastic_qualification.md).
+There is a mechanism behind that. All four read operating-point state, while the governing ratio has
+a design-space quantity in its denominator that no operating-point variable can observe, and every
+one of them needs the coupled state whose computation the rigid gradient was supposed to avoid. That
+accounts for these four scores; it does not close the question. Nothing measured here excludes a
+better indicator, or a surrogate fitted to a map like this one. What is measured is that the four
+obvious candidates, declared in advance, do not work on this wing.
+Method and full tables: [`results/aeroelastic_qualification.md`](results/aeroelastic_qualification.md).
 
 ### 4.3 Design consequence
 
@@ -201,20 +207,21 @@ better of the two, by 9.6 % at 30 m/s.
 ![Three panels: wing twist from root to tip, showing built-in against in-flight shape; lift per
 metre of span for two designs at identical total lift, the aerodynamic-only design loading further
 outboard; and check-gradients verdicts for each component alone and for the crossed
-pairing.](../docs/figures/aeroelastic_hero.png)
+pairing.](docs/figures/aeroelastic_hero.png)
 
 ## 5. Why Tesseract
 
-None of the aeroelastic mathematics above requires Tesseract. Coupled adjoints, fixed-point
-couplings and cross-group derivative verification all predate it, and this could be written as one
-monolithic program in a single differentiation framework.
+The two solvers were written independently and get their derivatives by incompatible means.
+`aero.A1` is JAX and differentiates by autodiff. `struct.S1` is a separate NumPy and SciPy solver
+whose JVP and VJP were derived by hand. Neither imports the other, they share no process and no
+autodiff tape. Making a pair like that into one differentiable workflow normally means porting one
+solver into the other's differentiation stack, or writing the interoperability layer yourself.
 
-What Tesseract supplies is a service boundary both solvers sit behind while keeping their own
-internals. `aero.A1` is JAX and differentiates by autodiff; `struct.S1` is NumPy and SciPy and
-differentiates by an adjoint derived by hand. Neither imports the other, they share no process and
-no autodiff tape, and both expose the same value-and-derivative contract. That contract is enough to
-assemble the coupled forward solve and the transposed coupled adjoint from their calls, so neither
-solver had to be ported into the other's differentiation stack.
+Tesseract is that layer. Both components expose the same value-and-derivative contract, and that
+contract is enough to assemble the coupled forward solve and the transposed coupled adjoint from
+their calls while each solver keeps its own internals and its own way of differentiating. The
+aeroelastic mathematics does not require it — this could be one monolithic program in a single
+framework. The heterogeneous workflow is what would not survive the port.
 
 | Tesseract | role | differentiation |
 |---|---|---|
@@ -233,10 +240,10 @@ checking code of this project's own.
 ![Design variables feed aero.A1, which exchanges loads and twist both ways with struct.S1. The pair
 feeds a coupled objective and then the optimizer. Off to the side, the assembled objective is
 exposed as a third Tesseract, coupled.C1, checked once by check-gradients before the optimizer
-starts.](../docs/figures/architecture.png)
+starts.](docs/figures/architecture.png)
 
 Text equivalents for all three figures are in
-[`docs/figures/README.md`](../docs/figures/README.md).
+[`docs/figures/README.md`](docs/figures/README.md).
 
 The contribution here is the application and the measured validity boundary. The coupled adjoint,
 the derivative-checking method and the placement of a check at a system boundary are all existing
@@ -271,27 +278,26 @@ independent tests, and the columns are not symmetric evidence: at the platform's
 means more than 10 % disagreement while a pass means only that there is less. Because
 `check-gradients` compares C1 against finite differences of C1, it could in principle certify a
 consistently wrong facade, so C1 is validated separately against the monolithic reference, agreeing
-to 7.0e-12 on the objective and 1.4e-09 on the coupled gradient. Stock `scipy.optimize.check_grad`
-reaches the same three verdicts through the same HTTP-backed callables in 2 objective evaluations
-against the composed route's 13, and is retained as an independent second opinion. Resampling
-detail is in [`results/native_composed_check.md`](../results/native_composed_check.md).
+to 7.0e-12 on the objective and 1.4e-09 on the coupled gradient. Resampling detail, and what the
+counts do and do not mean, are in
+[`results/native_composed_check.md`](results/native_composed_check.md).
 
 ## 7. Reproduction
 
-Python 3.11 on CPU, no Docker and no GPU, with every dependency pinned to the version that produced
-the committed numbers.
+Python 3.11 on CPU, no Docker and no GPU. The direct Python dependencies are pinned in
+`requirements.txt` to the versions used for the committed runs.
 
 ```bash
 uv venv .venv --python 3.11 && uv pip install --python .venv/bin/python -r requirements.txt
 
-.venv/bin/python scripts/aeroelastic_demo.py                          # replay the committed run
-.venv/bin/python experiments/aeroelastic_spike/validity_map.py        # §4.1, the 289-design sweep
-.venv/bin/python experiments/aeroelastic_spike/validity_regime.py     # §4.1, the two controls
-.venv/bin/python experiments/aeroelastic_spike/qualification.py       # §4.2, the four indicators
-.venv/bin/python experiments/aeroelastic_spike/validate.py            # §1, closed-form checks
-.venv/bin/python experiments/aeroelastic_spike/verify_adjoint.py      # §2, the hand adjoint
-.venv/bin/python experiments/aeroelastic_spike/run_native_composed_check.py   # §6, C1
-.venv/bin/python scripts/aeroelastic_demo.py --live                   # serve, qualify, optimize
+.venv/bin/python scripts/aeroelastic_demo.py                 # replay the committed run
+.venv/bin/python aeroelastic/validity_map.py                 # §4.1, the 289-design sweep
+.venv/bin/python aeroelastic/validity_regime.py              # §4.1, the two controls
+.venv/bin/python aeroelastic/qualification.py                # §4.2, the four indicators
+.venv/bin/python aeroelastic/validate.py                     # §1, closed-form checks
+.venv/bin/python aeroelastic/verify_adjoint.py               # §2, the hand adjoint
+.venv/bin/python aeroelastic/run_native_composed_check.py    # §6, coupled.C1
+.venv/bin/python scripts/aeroelastic_demo.py --live          # serve, qualify, optimize
 ```
 
 The replay reads committed JSON and binds no ports. `--live` starts both components on ports 8811
@@ -301,7 +307,7 @@ thirteen minutes and writes nothing unless given `--out`; `qualification.py` the
 indicators against the committed map. A re-run reproduces all 289 firing classifications: the cell
 closest to the η₁ threshold sits 5.6e-04 from it, against a largest between-run drift of 7.5e-08.
 Full route, including what changes in the working tree when these are run:
-[`docs/reproduce.md`](../docs/reproduce.md).
+[`docs/reproduce.md`](docs/reproduce.md).
 
 ## 8. Limitations
 
@@ -320,23 +326,40 @@ Full route, including what changes in the working tree when these are run:
   gradient is a derivative of an objective at the points tested, under a tolerance the caller
   chooses. It cannot establish that the objective is the right one. Past divergence it cannot
   evaluate the objective at all, because the partitioned fixed point does not converge.
-- **No policy result.** Continuous re-checking during optimization was measured and lost to a blind
-  switch, but that establishes a cost on this instance rather than a general conclusion about
-  verification economics (matrix).
+- **The heuristics tested are not the space of heuristics.** Four predeclared indicators fail here.
+  A better one, or a surrogate fitted to a map like this, is not excluded by anything measured.
 - **Novelty is confined to the measurement.** OpenAeroStruct and MACH-Aero already perform coupled
   aerostructural optimization with analytic coupled adjoints, and the qualification step uses the
   platform's own tool. What is offered as new is this wing's validity boundary, the two controls
   that isolate it, and the failure of the four predeclared indicators.
 
-## Sources and further detail
+## Sources
 
-[Validity regime](../results/validity_regime.md) ·
-[qualification](../results/aeroelastic_qualification.md) ·
-[application result](../results/aeroelastic_wing.md) ·
-[composed derivative check](../results/native_composed_check.md) ·
-route comparison ·
-claim narrowing ·
-prior art and source ledger.
+The model, the condition this study measures against, and the prior art it does not claim.
 
-Reports in
-[`results/`](../results) each state what they do not show.
+- Glauert, *The Elements of Aerofoil and Airscrew Theory*, 2nd ed., CUP 1948, §11.1–11.4 — the
+  monoplane equation in the Fourier form `aero.A1` solves, and the published τ and δ tables that
+  `validate.py` reproduces digit for digit.
+- Multhopp, *Die Berechnung der Auftriebsverteilung von Tragflügeln*, Luftfahrtforschung 15, 1938 —
+  the nodal quadrature form of the induced-angle operator.
+- NACA TN 926 (1944) — replacing strip theory with lifting line moves the torsional-divergence
+  velocity of an AR-6 wing by 17–40 %. Measured here, `q_D` is 1.291× the strip-theory value at
+  AR 16, a divergence speed 13.6 % higher.
+- Martins, Alonso & Reuther, *Optimization and Engineering* 6, 2005, DOI
+  10.1023/B:OPTE.0000048536.47956.62, §5.1.1 — the frozen-deformation gradient computed exactly and
+  validated independently by the complex step, reported to have "significantly lower magnitudes and
+  even opposite signs for many of the design variables". That a cheap coupled-problem gradient can
+  mislead is established prior art; where it starts to, on a given wing, is what is measured here.
+- Bombardieri et al., 2021, Table 10 — a rigid-gradient optimum evaluated at aeroelastic equilibrium
+  carries +6.87 % drag against the coupled optimum. The 16.2 % here is a different wing, objective
+  and optimizer, and is not offered as a comparison against that figure.
+- Carter, *SIAM J. Numer. Anal.* 28, 1991 — `‖e‖ / ‖g‖ < 1` is sufficient for an inexact gradient to
+  remain a descent direction. That is the condition §4.1 attributes the boundary to.
+- OpenAeroStruct (Apache-2.0, VLM plus a 6-DOF beam, analytic partials assembled by OpenMDAO) and
+  MACH-Aero / ADflow / TACS — coupled aerostructural optimization with analytic coupled adjoints is
+  existing practice. No solver novelty is claimed.
+
+Reports: [validity regime](results/validity_regime.md) ·
+[qualification](results/aeroelastic_qualification.md) ·
+[application result](results/aeroelastic_wing.md) ·
+[composed derivative check](results/native_composed_check.md). Each states what it does not show.

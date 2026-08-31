@@ -27,7 +27,7 @@ handed rather than hidden in an environment variable:
     matched-rigid     apply = RIGID  J      derivative = rigid gradient     should pass
     crossed-rigid     apply = coupled J     derivative = RIGID gradient     the question
 
-Its interface was fixed before this file existed.
+Contract frozen before this file existed.
 
 Not served standalone: it is exercised through TESSERACT_API_PATH, exactly as
 run_platform_checker_ae.py exercises A1 and S1, and it needs A1 and S1 already serving.
@@ -67,7 +67,7 @@ _CLIENTS: dict[str, Tesseract] = {}
 # exists and each registers its own atexit handler. A handler that WROTE the file clobbered the
 # working copy's totals with an empty dict from the copy that never ran anything -- the first run
 # of this experiment recorded nine invocations at zero HTTP calls, and the coverage guard of
-# the record was withheld rather than published. Each instance now
+# correctly withheld the record rather than publishing them. Each instance now
 # owns a key and the driver sums across keys, which is idempotent however many times it is called.
 _TOKEN = f"{os.getpid()}:{id(COUNTS):x}"
 

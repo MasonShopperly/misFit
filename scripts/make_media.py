@@ -3,7 +3,7 @@
 """Every public visual, rendered from committed evidence by one command.
 
     .venv/bin/python scripts/make_media.py            # render every published surface
-    .venv/bin/python scripts/make_media.py --extra    # also the unpublished social card and slate
+    .venv/bin/python scripts/make_media.py --extra    # also the unpublished 16:9 video slate
 
 Surfaces are DESIGNED, not scaled. A three-panel desktop figure shrunk to a phone loses its axis
 labels, its legend and the dashed-versus-solid distinction that carries its argument, so the mobile
@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-AE = ROOT / "experiments/aeroelastic_spike"
+AE = ROOT / "aeroelastic"
 FIG = ROOT / "docs/figures"
 sys.path.insert(0, str(AE))
 
@@ -58,7 +58,7 @@ import numpy as np                                                        # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from pilot import CL_TARGET, V                                            # noqa: E402
+from model import CL_TARGET, V                                            # noqa: E402
 
 W = Wing()
 INK, MUTED, GRID, PAPER = "#1f2328", "#59636e", "#d1d9e0", "#ffffff"
@@ -241,9 +241,9 @@ def desktop_hero(sv, out: Path) -> None:
     plt.close(fig)
 
 
-# ------------------------------------------------------------------ social / video crops
+# ------------------------------------------------------------------ video crop
 def landscape(sv, out: Path, size, dpi, title_fs, big_fs) -> None:
-    """One idea, one number. Used for the 1200x627 card and the 16:9 video slate."""
+    """One idea, one number, on a 16:9 slate for video use."""
     a, c = state(np.asarray(sv["aero_only"]["x"])), state(np.asarray(sv["optimize"]["x"]))
     drag_excess = 100.0 * (a["cdi"] / c["cdi"] - 1.0)
 
@@ -621,12 +621,10 @@ TARGETS = {
     "aeroelastic_hero_mobile.png": ("360 px mobile hero", mobile_hero),
 }
 
-# A social card and a video slate. They are promotion rather than evidence, this repository does not
-# publish them, and the default run does not write them: regenerating the figures should leave the
-# clone as it was found instead of dropping two files the reader has no use for.
+# A 16:9 slate for video use. It is presentation rather than evidence, this repository does not
+# publish it, and the default run does not write it: regenerating the figures should leave the
+# clone as it was found instead of dropping a file the reader has no use for.
 EXTRA_TARGETS = {
-    "aeroelastic_card.png": ("landscape 1200x627",
-                                 lambda sv, o: landscape(sv, o, (12.0, 6.27), 100, 19, 22)),
     "aeroelastic_slate_16x9.png": ("video-safe 16:9 1920x1080",
                                    lambda sv, o: landscape(sv, o, (19.2, 10.8), 100, 30, 34)),
 }
@@ -660,7 +658,7 @@ def main() -> int:
                          "what is committed. Exits 1 anywhere but the environment those files "
                          "were rendered on; see the module docstring for the measured drift")
     ap.add_argument("--extra", action="store_true",
-                    help="also render the social card and the video slate, which this repository "
+                    help="also render the 16:9 video slate, which this repository "
                          "does not publish")
     args = ap.parse_args()
 

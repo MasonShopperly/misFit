@@ -1,6 +1,8 @@
 # Gradient qualification and heuristic comparison
 
-Run 2026-08-06. The points and thresholds were fixed before any check or comparator was evaluated.
+Run 2026-08-06. The design points, the probe directions and every comparator threshold were frozen
+before any check or comparator was evaluated; the thresholds and their motivations are tabulated
+below as they were fixed.
 
 Two questions are answered here, and they are different questions. The first is whether a supplied
 gradient is a derivative of the objective it is paired with. The second is whether a cheap
@@ -35,7 +37,7 @@ nothing local to either one can detect it; the crossed pairings are the only row
 ## Step usefulness is a different question
 
 `crossed-rigid` FAILS at every point, including the two where the
-[validity map](../experiments/aeroelastic_spike/validity_map.json) shows the rigid gradient is still
+[validity map](../aeroelastic/validity_map.json) shows the rigid gradient is still
 a good descent direction (r̂ ≈ 1.73).
 
 That is not a contradiction. The two tests ask different things:
@@ -47,24 +49,38 @@ That is not a contradiction. The two tests ask different things:
 
 A gradient can be the wrong derivative and still point downhill. Which question matters depends on
 what is being decided: the first qualifies a provider once, before an optimizer starts; the second
-would have to be asked every iteration, and the baseline matrix
-measures that as costing more than acting on the answer is worth.
+would have to be asked at every iteration, and nothing here measures whether that would be worth
+its cost.
 
 ## Predeclared aeroelastic heuristics
 
 If a cheap state variable predicted the invalid region, no derivative-level check would be needed to
-find it. Four candidates were predeclared from stated sources in the aeroelastic literature, with
-their thresholds frozen before scoring, and scored against the committed validity map's firing set:
-**31 firing of 289 designs.** The map is produced by
-[`validity_map.py`](../experiments/aeroelastic_spike/validity_map.py); a re-run reproduces all 289
+find it. Four candidates were predeclared and scored against the committed validity map's firing
+set: **31 firing of 289 designs.**
+
+These are the four as they were frozen, before any of them was evaluated. Each threshold has a
+stated physical motivation; **none of the four numbers is established by a citation**, and saying
+otherwise would overstate them. What predeclaration buys here is that no threshold could be chosen
+to fit an outcome, not that the literature nominated these values.
+
+| comparator | formula | threshold | motivation for the number |
+|---|---|---|---|
+| dynamic-pressure ratio | `q / q_D(s)` | 0.80 | a conventional divergence margin; flight is kept below it |
+| maximum elastic twist | `max ｜θ_e｜` | 5° | the small-angle limit past which a linear aeroelastic model stops being defensible |
+| twist cancellation ratio | `max ｜θ_e｜ / max ｜θ_geo｜` | 1.0 | **this study's own account of the mechanism** — elastic washin comparable to geometric washout |
+| load redistribution | `‖l_coupled − l_rigid‖ / ‖l_rigid‖` | 0.25 | a quarter of the load moved, a conventional point at which a rigid load distribution is no longer representative |
+
+Each is evaluated on the same 289-design grid as the committed validity map and scored against that
+map's firing set as ground truth. The map is produced by
+[`validity_map.py`](../aeroelastic/validity_map.py); a re-run reproduces all 289
 classifications and both counts.
 
-| comparator | threshold and source | TP | FP | FN | TN | accuracy | needs |
+| comparator | threshold | TP | FP | FN | TN | accuracy | needs |
 |---|---|---|---|---|---|---|---|
-| dynamic-pressure ratio | 0.80, divergence margin | 9 | 42 | 22 | 216 | **0.7785** | coupled state |
-| maximum elastic twist | 5°, small-angle limit | 12 | 68 | 19 | 190 | 0.6990 | coupled state |
-| twist cancellation ratio | 1.0, the mechanism | 10 | **181** | 21 | 77 | **0.3010** | coupled state |
-| load redistribution | 0.25, representativeness | 9 | 61 | 22 | 197 | 0.7128 | coupled + rigid |
+| dynamic-pressure ratio | 0.80 | 9 | 42 | 22 | 216 | **0.7785** | coupled state |
+| maximum elastic twist | 5° | 12 | 68 | 19 | 190 | 0.6990 | coupled state |
+| twist cancellation ratio | 1.0 | 10 | **181** | 21 | 77 | **0.3010** | coupled state |
+| load redistribution | 0.25 | 9 | 61 | 22 | 197 | 0.7128 | coupled + rigid |
 
 None of the four discriminates. The best, dynamic-pressure ratio, misses **22 of 31** true firings
 while raising 42 false alarms, at an accuracy a constant "never fires" beats outright at 0.893, since
@@ -74,8 +90,7 @@ The twist-cancellation ratio scores worst, at 0.3010 with 181 false positives, a
 predeclared because the validity map's shape suggests elastic washin cancelling geometric washout is
 the mechanism. As a description of where firing happens that still looks right. As a predictor it is
 the weakest of the four. A correct account of a mechanism is not the same thing as a usable
-threshold on it, and the threshold was scored as fixed
-beforehand rather than tuned afterwards.
+threshold on it, and it was scored at the value it was predeclared at rather than tuned afterwards.
 
 No threshold was adjusted after scoring, and none of the four is reported with a post-hoc best
 value.
@@ -89,13 +104,12 @@ denominator that operating-point state cannot see
 ([`validity_regime.md`](validity_regime.md) §7).
 
 Four comparators are not the space of possible heuristics. A fifth, built with knowledge of the map,
-could do better; that would be a fitted threshold rather than a predeclared one, and it is not
-claimed here. The result is that the obvious candidates, chosen in advance from the literature, do
-not work on this wing.
+could do better; that would be a fitted threshold rather than a predeclared one, and nothing here
+excludes it. The result is that four obvious candidates, chosen in advance, do not work on this wing.
 
 ## Reproduce
 
 ```bash
-.venv/bin/python experiments/aeroelastic_spike/validity_map.py    # the firing set, ~13 min
-.venv/bin/python experiments/aeroelastic_spike/qualification.py   # ~4 min
+.venv/bin/python aeroelastic/validity_map.py    # the firing set, ~13 min
+.venv/bin/python aeroelastic/qualification.py   # ~4 min
 ```

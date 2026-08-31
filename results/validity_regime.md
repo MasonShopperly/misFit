@@ -1,15 +1,14 @@
 # Where a locally correct derivative stops being useful, and what actually causes it
 
 Run 2026-08-06. Record:
-[`../experiments/aeroelastic_spike/validity_regime.json`](../experiments/aeroelastic_spike/validity_regime.json).
-Driver: [`../experiments/aeroelastic_spike/validity_regime.py`](../experiments/aeroelastic_spike/validity_regime.py).
+[`../aeroelastic/validity_regime.json`](../aeroelastic/validity_regime.json).
+Driver: [`../aeroelastic/validity_regime.py`](../aeroelastic/validity_regime.py).
 Descriptive — no criterion, nothing passes or fails. The two step lengths were fixed in the driver
 before any row was read.
 
 ## 1. The claim this result narrows
 
-An earlier note kept this as
-a surviving result:
+An earlier reading of the speed sweep stated the result this way:
 
 > **Derivative validity is a steep function of operating point.** cosine 0.99994 at `q/q_D` = 0.105,
 > **0.029** at 0.747, −0.996 at 0.946.
@@ -101,25 +100,24 @@ taken.
 - Anything from the cosine alone. It is a direction statement; §4 needed the norms and a finite step
   to say what it means.
 
-## 6. Consequence for the verification policy
+## 6. Consequence for where the check goes
 
-The measured policy result — that re-checking every optimizer iteration lost to a blind switch by
-108 % — now has a mechanism rather than only a cost. Continuous checking is not merely expensive; it
-spends its budget in the region where the approximate provider is still fine and has no way of
-knowing that the interesting region is the endgame. And a check at the *operating condition* alone
-would not have fired either, because at a generic design the provider passes at 99 % of divergence.
+The boundary says where a check would have to look. Re-checking at every optimizer iteration spends
+its budget in the region where the approximate provider is still fine, and has no way of knowing
+that the interesting region is the endgame. A check at the *operating condition* alone would not
+have fired either, because at a generic design the provider passes at 99 % of divergence. Nothing
+here measures what continuous re-checking would cost, only where it would be looking.
 
 What the evidence supports is a check on the **assembled pairing at the design point being flown**,
 repeated when the provider, the objective, the coupling or the operating condition materially
-changes — which is what the composed-Tesseract route costs 13 objective evaluations to do, once.
+changes — which is what the composed-Tesseract route does, once, before the optimizer starts.
 
 ---
 
 ## 7. Appended 2026-08-07 — the two factors are one ratio, and it is Carter's
 
-A search of the earlier literature undid the reframed claim and made one correction
-that simplifies §4 rather than weakening it. **The two ingredients are the numerator and the
-denominator of a single quantity this project was already computing and not reporting:**
+The condition is already in the literature, and that simplifies §4 rather than weakening it. **The two ingredients are the numerator and the denominator
+of a single quantity this study was already computing and not reporting:**
 
 ```
     e = g_cheap - g_coupled     rel = ||e|| / ||g_coupled||
@@ -127,8 +125,7 @@ denominator of a single quantity this project was already computing and not repo
 ```
 
 — two lines, and the cheap gradient is still a descent direction. That is the relative-gradient-error
-condition of **Carter, *SIAM J. Numer. Anal.* 28(1):251–265 (1991)**, already in this
-project's source ledger for a different purpose. Coupling grows `‖e‖`; proximity to the coupled
+condition of **Carter, *SIAM J. Numer. Anal.* 28(1):251–265 (1991)**. Coupling grows `‖e‖`; proximity to the coupled
 optimum shrinks `‖g_coupled‖`. One ratio, two ways to move it.
 
 It predicts both controls exactly, from the committed record:
@@ -172,4 +169,4 @@ than chance.
 operating-point state alone, and the governing quantity has `‖g_coupled‖` in its denominator — a
 design-space quantity no operating-point heuristic can see. The predictor that would work needs the
 coupled gradient you were trying to avoid computing. That is the argument for a derivative-level
-check at the composition boundary, and it is the one thing in this study that held up unchanged.
+check at the composition boundary.

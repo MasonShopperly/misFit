@@ -1,6 +1,6 @@
 {
  "aero.A1": {
-  "component": "experiments/aeroelastic_spike/a1_aero",
+  "component": "aeroelastic/a1_aero",
   "seed": 20260806,
   "payload": {
    "alpha_tot": [
@@ -65,7 +65,7 @@
   ]
  },
  "struct.S1": {
-  "component": "experiments/aeroelastic_spike/s1_structure",
+  "component": "aeroelastic/s1_structure",
   "seed": 20260806,
   "payload": {
    "torque": [

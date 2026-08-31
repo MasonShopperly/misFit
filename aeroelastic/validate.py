@@ -4,7 +4,7 @@
 
 Every target here is analytic, so a disagreement is the code's fault rather than the model's.
 
-    .venv/bin/python experiments/aeroelastic_spike/validate.py
+    .venv/bin/python aeroelastic/validate.py
 """
 from __future__ import annotations
 
@@ -64,8 +64,8 @@ def main() -> int:
     # Captured HERE, not read from `cl`/`cdi` at the end of main(). Those names are rebound twice
     # further down -- by the velocity sweep and by the mesh-convergence loop -- so the JSON was
     # recording a mesh-convergence coefficient against the elliptic reference and reporting a 69 %
-    # "error" for a check that passes at 1.4e-16. Measurement code that
-    # silently records a different quantity than it names is what this capture prevents.
+    # "error" for a check that passes at 1.4e-16. Measurement code that silently records
+    # a different quantity than it names is the defect this capture exists to prevent.
     ELLIPTIC["cl"] = float(cl)
     ELLIPTIC["cl_rel"] = abs(float(cl) - float(cl_want)) / float(cl_want)
     ELLIPTIC["cdi_rel"] = (abs(float(cdi) - float(cl ** 2 / (jnp.pi * w.ar)))

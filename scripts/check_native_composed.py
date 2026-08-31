@@ -5,12 +5,12 @@
 WHY THIS EXISTS. The submission's active qualification route is now the platform's own
 `tesseract-runtime check-gradients`, run against `coupled.C1` -- the facade that exposes the
 assembled aeroelastic objective as one Tesseract. Every published claim about that route quotes
-`experiments/aeroelastic_spike/native_composed_check.json`, written by a driver that binds ports
+`aeroelastic/native_composed_check.json`, written by a driver that binds ports
 and is deliberately never auto-run. A record nobody re-derives is a record
 that can rot, so everything checkable without re-executing is checked here:
 
     * coverage -- three points x three pairings x three endpoints, no gaps;
-    * the invocation parameters match the values fixed below;
+    * the invocation parameters match the values frozen below;
     * exit codes, verdicts and failure counts are mutually consistent;
     * both matched pairings passed everywhere and the crossed pairing failed everywhere, which is
       the claim; if that ever inverts, this check says so;
@@ -34,12 +34,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REC = ROOT / "experiments/aeroelastic_spike/native_composed_check.json"
-OPT = ROOT / "experiments/aeroelastic_spike/served_optimize.json"
+REC = ROOT / "aeroelastic/native_composed_check.json"
+OPT = ROOT / "aeroelastic/served_optimize.json"
 ENDPOINTS = ("jacobian", "jacobian_vector_product", "vector_jacobian_product")
 PAIRINGS = ("matched-coupled", "matched-rigid", "crossed-rigid")
 POINTS = ("before-a", "inside-a", "design")
-# Fixed before the component existed.
+# Frozen before the composed component existed.
 FROZEN = {"seed": 20260806, "eps": 1e-4, "rtol": 0.1, "max_evals": 60}
 ATOL = 1e-8                      # the platform's np.allclose atol, not configurable from the CLI
 N_DESIGN = 6

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The vertical slice: two Tesseracts over HTTP, coupled forward AND coupled backward.
 
-Binds 8811-8812 and must be serialised against any other driver.
+Binds 8811-8812 and must be serialised against any other driver that binds them.
 
 FORWARD, a partitioned fixed point. Neither component can produce the coupled state:
 
@@ -23,7 +23,7 @@ route that avoids the other component. A1 never learns that a structure exists; 
 what a lift coefficient is. That is the property the composition claim rests on, and it is checked
 here against the monolithic in-process gradient rather than asserted.
 
-    .venv/bin/python experiments/aeroelastic_spike/run_served.py
+    .venv/bin/python aeroelastic/run_served.py
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ from tesseract_core import Tesseract                                      # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from pilot import W_MASS, _terms, make_objective, refs, V, CL_TARGET      # noqa: E402
+from model import W_MASS, _terms, make_objective, refs, V, CL_TARGET      # noqa: E402
 
 P_AERO, P_STRUCT = 8811, 8812
 VENV_BIN = ROOT / ".venv" / "bin"

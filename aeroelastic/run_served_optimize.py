@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The adopted vertical: qualify the provider once, then optimize across the served boundary.
 
-Binds 8811-8812 and must be serialised against any other driver.
+Binds 8811-8812 and must be serialised against any other driver that binds them.
 
 This is the architecture the evidence selects rather than the one first proposed. The baseline
 matrix showed per-iteration arbitration loses to a blind schedule under both premises; the
@@ -16,8 +16,8 @@ endpoints. Ask it for a gradient and you get the exact derivative of the rigid-w
 only thing wrong with it is that the aircraft is not rigid, and no endpoint on A1 can tell you that.
 The cross-component check can, from forward evaluations of the coupled objective alone.
 
-    .venv/bin/python experiments/aeroelastic_spike/run_served_optimize.py
-    .venv/bin/python experiments/aeroelastic_spike/run_served_optimize.py --out /tmp/live.json
+    .venv/bin/python aeroelastic/run_served_optimize.py
+    .venv/bin/python aeroelastic/run_served_optimize.py --out /tmp/live.json
 
 `--out` exists so a demonstration re-run does not have to overwrite the evidence it is meant to
 reproduce. The default is unchanged and still writes served_optimize.json, which is how the
@@ -43,7 +43,7 @@ from scipy.optimize import minimize                                       # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from pilot import CL_TARGET, V, W_MASS, refs                              # noqa: E402
+from model import CL_TARGET, V, W_MASS, refs                              # noqa: E402
 from run_served import (                                                  # noqa: E402
     AERO, CALLS, P_AERO, P_STRUCT, STRUCT, assert_ports_free, call,
     clean_pycache, coupled_adjoint, coupled_forward, served_gradient, start_server,

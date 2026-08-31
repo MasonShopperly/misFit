@@ -36,11 +36,11 @@ objective the aerodynamic-only design scores 1.0851 against 0.9336, **16.2 % wor
 model scores that same wing 0.9345, which is effectively a tie: the failure is invisible from
 inside the component that caused it.
 
-**Why nothing local catches it.** The aerodynamic model checked against its own objective passes a
-Taylor-remainder test at fitted order 2.00. The structural model checked against its own objective
-passes at order 2.00. The aerodynamic model's gradient checked against the *coupled* objective fails
-at order 1.00 — the analytic signature of a gradient that is not a derivative of the objective it is
-paired with.
+**Why nothing local catches it.** Every verdict in the bottom panel comes from
+`tesseract-runtime check-gradients`. The aerodynamic model checked against itself passes, 0 of 9,000
+checks failing. The structure model checked against itself passes, 0 of 5,994. The aerodynamic
+model's gradient checked against the *coupled* aircraft fails, 462 of 540. Both components are
+correct; only the pairing is wrong, and no component-local check can see that.
 
 ## The architecture, in words
 
@@ -50,14 +50,15 @@ adjoint was derived by hand in NumPy, exchange loads in one direction and twist 
 iterate until they agree. The converged pair feeds a coupled objective — drag plus structural mass
 at fixed trimmed lift — which feeds an optimizer, which proposes the next wing.
 
-misFit sits **off to the side of that loop**, not inside it. It takes twelve forward evaluations of
-the coupled objective, once, before the optimizer's first step, and returns a verdict on which
-gradient provider may be used.
+The qualification sits **off to the side of that loop**, not inside it. The assembled objective is
+exposed as a third Tesseract, `coupled.C1`, and `tesseract-runtime check-gradients` is pointed at it
+once, before the optimizer's first step, to decide which gradient provider may be used.
 
 The narrow-screen version of the same diagram reads top to bottom, which is the direction a phone
 scrolls, so the ordering carries the argument: the check is drawn first and labelled *runs once*,
 its accepted branch is what lets the optimizer start, and the physics loop below it is labelled
-*every iteration*. It names no endpoints, no call counts and no component identifiers — at 360 px
+*every iteration*. It names the checking step, `coupled.C1 + check-gradients`, as the desktop
+diagram does, but carries no endpoint names and no call counts — at 360 px
 each of those costs a line the load-bearing logic needs, and every one of them is stated here and
 in the desktop diagram instead.
 
@@ -72,4 +73,5 @@ in the desktop diagram instead.
 | `architecture_mobile.png` | 360×900 | README on a phone |
 | `aeroelastic_morph.gif` | 720×360 | README, the one moving surface |
 
-Alt text is given in each document that embeds a figure.
+Per-surface alt text is carried inline by each document that embeds a figure, so every surface
+carries a description wherever it appears.

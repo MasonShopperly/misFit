@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The platform's own checker, asked the cross-component question directly.
 
-Points and settings were fixed before this file existed. Binds
-8811-8812 and must be serialised against any other driver.
+Points and settings were frozen before this file existed. Binds
+8811-8812 and must be serialised against any other driver that binds them.
 
 `run_platform_checker_ae.py` runs `tesseract-runtime check-gradients` on aero.A1 and struct.S1 and
 both pass. From that this project concluded that the platform cannot ask whether a derivative
@@ -26,7 +26,7 @@ WHEN A RUN IS VOID (fixed before the first run). A matched pairing that fails me
 the platform: the run is void and says so rather than being read as a result. Zero HTTP calls to
 either component means the facade answered without asking, and the record is invalid.
 
-    .venv/bin/python experiments/aeroelastic_spike/run_native_composed_check.py
+    .venv/bin/python aeroelastic/run_native_composed_check.py
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ RUNTIME = VENV_BIN / "tesseract-runtime"
 C1 = HERE / "c1_coupled" / "tesseract_api.py"
 RESULTS = HERE / "served"
 
-# --- everything below was fixed before the composed component existed ----
+# --- everything below was frozen before the composed component existed --------------------
 SEED = 20260806
 EPS, RTOL, MAX_EVALS = 1e-4, 0.1, 60
 ENDPOINTS = ("jacobian", "jacobian_vector_product", "vector_jacobian_product")
@@ -67,7 +67,8 @@ CEILING_S = 1800.0                       # per invocation; a longer run is stopp
 
 # The first execution of this driver produced these columns with --max-failures at its default of
 # 10 and with a broken HTTP counter, and the coverage guard withheld the record. The counter fix
-# and --max-failures 200 are RECORDING-ONLY changes, and that is not taken on trust: every verdict and count below must reproduce exactly or this driver fails.
+# and --max-failures 200 are RECORDING-ONLY changes, and "recording-only" is an assertion until it
+# is proved: every verdict and count below must reproduce exactly or this driver fails.
 PRIOR_RUN = {
     "before-a/matched-coupled": ("passed", 0, 180), "before-a/matched-rigid": ("passed", 0, 180),
     "before-a/crossed-rigid": ("failed", 180, 180),
@@ -197,7 +198,7 @@ def main() -> int:
         import tesseract_api as C                                          # noqa: E402
         st = C.trimmed(np.zeros(3), np.zeros(3), V, CL_TARGET, C.coupled_forward)
         cdi_ref, mass_ref = st["cdi"], st["mass"]
-        from pilot import refs                                             # noqa: E402
+        from model import refs                                             # noqa: E402
         cdi_mono, mass_mono = refs()
         d_cdi = abs(cdi_ref - cdi_mono) / cdi_mono
         d_mass = abs(mass_ref - mass_mono) / mass_mono
@@ -212,13 +213,13 @@ def main() -> int:
         # Without this the experiment is circular: check-gradients compares C1's derivative
         # endpoints against finite differences of C1's own apply, so a wrong fixed point or a
         # wrong transpose would be certified with full confidence and 462/540 would be a
-        # measurement of C1's bugs. This gap was found before the
-        # evidence existed to close it.
+        # measurement of C1's bugs. The gap was identified before the evidence existed to close
+        # it, and this block is what closes it.
         import jax                                                         # noqa: E402
         import jax.numpy as jnp                                            # noqa: E402
         import aero_struct as A                                            # noqa: E402
         from aero_struct import Wing                                       # noqa: E402
-        from pilot import W_MASS                                           # noqa: E402
+        from model import W_MASS                                           # noqa: E402
         WING = Wing()
 
         def mono(xx, solver):

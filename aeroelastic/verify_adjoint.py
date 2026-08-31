@@ -15,7 +15,7 @@ looking healthy, so it is checked three independent ways before it is used for a
 Then the composition itself: the partitioned fixed point A1 <-> S1 must reproduce the monolithic
 coupled solve, and its convergence factor must be the one theory predicts, q/q_D.
 
-    .venv/bin/python experiments/aeroelastic_spike/verify_adjoint.py
+    .venv/bin/python aeroelastic/verify_adjoint.py
 """
 from __future__ import annotations
 

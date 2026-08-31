@@ -4,7 +4,7 @@
 
 WHY THIS EXISTS. The submission's headline is that the aerodynamic-only design carries 19.9 % more
 induced drag than the coupled one at equal lift and equal structure. That is measured at ONE
-operating point -- 80 m/s, C_L = 0.50, q/q_D = 0.747 -- and the obvious question is:
+operating point -- 80 m/s, C_L = 0.50, q/q_D = 0.747 -- which leaves the obvious question open:
 does the advantage survive off design?
 
 It does not. Below about 57 m/s the ranking REVERSES and the aerodynamic-only design is the better
@@ -23,7 +23,7 @@ belongs to a declared objective AT a declared operating point rather than to "th
 Nothing here is re-optimized. Both design vectors are read from the committed record and re-trimmed
 to the same C_L at each speed, so the only thing that varies is the operating point.
 
-    .venv/bin/python experiments/aeroelastic_spike/sweep_speed.py
+    .venv/bin/python aeroelastic/sweep_speed.py
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ import numpy as np                                                        # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from pilot import CL_TARGET, W_MASS, refs                                 # noqa: E402
+from model import CL_TARGET, W_MASS, refs                                 # noqa: E402
 
 W = Wing()
 SPEEDS = [30.0, 40.0, 50.0, 55.0, 56.0, 57.0, 58.0, 60.0, 70.0, 80.0, 90.0]

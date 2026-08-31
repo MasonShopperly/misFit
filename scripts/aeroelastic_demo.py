@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-AE = ROOT / "experiments/aeroelastic_spike"
+AE = ROOT / "aeroelastic"
 B, R, N = "\033[1m", "\033[0m", "\033[2m"
 
 
@@ -38,16 +38,14 @@ def replay(served_path: Path | None = None, native_path: Path | None = None) -> 
     """Print the demo from a served-optimize record.
 
     `served_path` selects WHICH record sections 3 and 4 come from; `native_path` selects the
-    qualification record section 2 reads. Everything else -- the component-local platform verdicts,
-    the route comparison, the regime study -- comes from committed studies produced by other
-    drivers, which a live re-run does not reproduce. Tagging those as live would be the cross-run
-    splice this project has already published once, so each section is tagged with where its own
-    numbers came from, individually.
+    qualification record section 2 reads. Everything else -- the component-local platform verdicts
+    and the regime study -- comes from committed studies produced by other drivers, which a live
+    re-run does not reproduce. Tagging those as live would splice two runs into one table, so each
+    section is tagged with where its own numbers came from, individually.
     """
     live = served_path is not None
     served = json.loads((served_path or AE / "served_optimize.json").read_text())
     fig = json.loads((AE / "wing_figure.json").read_text())
-    routes = json.loads((AE / "route_comparison.json").read_text())
     regime = json.loads((AE / "validity_regime.json").read_text())
     tag = f"{N}[replayed from committed evidence]{R}"
     now = f"{N}[recomputed live, just now]{R}" if live else tag
@@ -85,20 +83,11 @@ def replay(served_path: Path | None = None, native_path: Path | None = None) -> 
     print(f"\n  {B}Only the pairing fails.{R} The aerodynamic-only gradient is not broken — it is")
     print("  the exact derivative of a model this aircraft does not fly, and no component-local")
     print("  check can see that, because the objective it is wrong about is in neither component.")
-    nat_applies = next(r["objective_applies"] for r in routes["rows"]
-                       if r["route"] == "tesseract-native")
-    print(f"  Cost: {nat_applies} evaluations of the assembled objective per pairing, covering "
-          f"all six design")
-    print("  components on all three derivative endpoints. Zero lines of our numerical code.")
-    sc = [r for r in routes["rows"] if r["route"] == "scipy"]
-    agree = sum(1 for r in sc if r["verdict"] == r["expected"])
-    print(f"\n  Second opinion, {sc[0]['objective_applies']} evaluations: stock "
-          f"`scipy.optimize.check_grad` handed the same two served")
-    print(f"  clients agrees on {agree} of {len(sc)} — separating matched from crossed by seven "
-          f"orders of magnitude.")
-    print(f"  {N}misFit's own Taylor-ladder checker reaches the same verdicts and is HISTORICAL:{R}")
-    print(f"  {N}it costs more, its one-sided remainder has a reproduced curvature-masking false{R}")
-    print(f"  {N}negative, and it is not on this path.{R}")
+    per_run = sum(sum(r["checks"]) for k, r in native.items()
+                  if k.endswith("/crossed-rigid")) // 3
+    print(f"  Cost: {per_run} checks per pairing at each of three design points, covering all six")
+    print("  design components on all three derivative endpoints. Zero lines of our numerical code:")
+    print("  the tool is the platform's, and coupled.C1 is what makes it applicable here.")
 
     rule("3 · Optimize with the gradient that qualified  " + now)
     o = served["optimize"]
@@ -126,12 +115,11 @@ def replay(served_path: Path | None = None, native_path: Path | None = None) -> 
     print("\n  The forward state is a fixed point between the two services; the gradient is that")
     print("  loop transposed. Neither has a route that avoids the other.")
 
-    rule("5 · When the check is worth running, and what none of this claims")
+    rule("5 · What sets the boundary, and what none of this claims")
     nrows, seg = regime["rows_neutral"], regime["segment"]["80"]
-    print(f"  Re-checking every optimizer iteration was measured and LOST: +108 % against a blind")
-    print(f"  switch to the accurate gradient, for the identical design on all six starts. Four")
-    print(f"  predeclared physics heuristics were beaten by a constant \"never fires\".")
-    print(f"  So the check is run once, on the assembled pairing, at the condition being flown.")
+    print(f"  Four predeclared physics heuristics were scored against the 289-design map and all")
+    print(f"  four were beaten by a constant \"never fires\". The pairing is therefore qualified")
+    print(f"  once, on the assembled objective, at the condition being flown.")
     print(f"\n  And the trigger is not the flight condition alone. At a design no optimizer chose,")
     print(f"  the two gradients still agree to cos = {min(r['cos'] for r in nrows):.5f} at "
           f"99 % of the divergence pressure.")
@@ -311,7 +299,7 @@ def compare(live_path: Path, committed_path: Path) -> int:
 
 
 def live() -> int:
-    """Both decisive drivers, serialised: they bind the same ports.
+    """Both live drivers, serialised: they bind the same ports 8811-8812.
 
     The qualification the demo now shows is the platform's own checker against the composed
     Tesseract, so a live run has to execute THAT and not only the optimization it authorises.

@@ -1,4 +1,4 @@
-# Packaging for `tesseract build experiments/aeroelastic_spike/a1_aero`.
+# Packaging for `tesseract build aeroelastic/a1_aero`.
 # The build context is a copytree of THIS directory, so it stays api + config + requirements only.
 # The committed aeroelastic evidence lives one level up and never enters a context.
 name: "aero-a1"
