@@ -39,7 +39,7 @@ from pathlib import Path
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
+ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
 import jax                                                                # noqa: E402
@@ -256,9 +256,9 @@ def main() -> int:
         print("\nENDPOINT INVENTORY -- what each component was actually asked for")
         for k in sorted(CALLS.n):
             print(f"  {k:<40s} {CALLS.n[k]:>6d}")
-        (RESULTS / "verification.json").write_text(json.dumps(
+        (HERE / "served_verification.json").write_text(json.dumps(
             {"forward": fwd_rows, "backward": bwd_rows, "calls": CALLS.n}, indent=1) + "\n")
-        print(f"  wrote {(RESULTS / 'verification.json').name}")
+        print(f"  wrote {(HERE / 'served_verification.json').name}")
     finally:
         for p in procs:
             p.terminate()

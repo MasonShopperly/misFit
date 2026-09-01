@@ -97,7 +97,8 @@ dimension — is the wrong argument here and this project must not make it.
 ## 5. What this does not show
 
 - **Nothing about containers.** `coupled.C1` is exercised through `TESSERACT_API_PATH`, exactly as
-  `run_platform_checker_ae.py` exercises A1 and S1. No image was built and none was served.
+  [`run_platform_checker_ae.py`](../aeroelastic/run_platform_checker_ae.py) exercises A1 and S1. No
+  image was built and none was served.
 - **Nothing about the fourth pairing.** `crossed-frozen`, the fourth row of the committed
   qualification table, is defined by `jax.lax.stop_gradient` on the coupled state and has no served
   expression. It was **not attempted**.

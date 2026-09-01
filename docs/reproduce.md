@@ -87,6 +87,7 @@ against planted cases in about a second, without serving anything.
 ```bash
 .venv/bin/python aeroelastic/validate.py                   # closed-form checks
 .venv/bin/python aeroelastic/verify_adjoint.py             # the hand adjoint, three ways
+.venv/bin/python aeroelastic/run_platform_checker_ae.py    # check-gradients on each component alone
 .venv/bin/python aeroelastic/run_served.py                 # the served vertical, forward and back
 .venv/bin/python aeroelastic/run_native_composed_check.py  # coupled.C1 + check-gradients
 .venv/bin/python scripts/check_native_composed.py          # verify the committed record
@@ -112,21 +113,20 @@ needs no ports and takes under a second.
 
 `run_served_optimize.py` binds ports 8811 and 8812 and takes several minutes. The figure generators
 read only committed records and take about ninety seconds, and write only the surfaces this
-repository publishes. Text equivalents for every figure are in
+repository publishes. What each figure plots, and the record behind it, are in
 [`docs/figures/README.md`](figures/README.md).
 
-Re-rendering leaves four of the eight figures modified, and that is expected. Three are anti-alias
-rounding: `aeroelastic_hero.png`, `aeroelastic_hero_mobile.png` and `aeroelastic_wings.png` differ
-on 43, 6 and 14 pixels respectively, by one intensity level. `aeroelastic_morph.gif` is different in
-kind, differing on 6,612 of its 8.3 million pixels by up to 51 levels: it is palettized, its
-256-entry palette is re-derived on each render, and a sub-level change in the raster can move a
-pixel to a palette entry far away in intensity. No plotted quantity moves in any of the four. The
-other four (`validity_regime.png`, `architecture.png`, `architecture_mobile.png` and
-`architecture.svg`) come back byte-identical, and `make_wing_figure.py` also rewrites
-`wing_figure.json` in the last digits of seven numeric fields.
+Re-rendering leaves three of the five figures modified, and that is expected. Two are anti-alias
+rounding: `aeroelastic_hero.png` and `aeroelastic_wings.png` differ on 43 and 14 pixels
+respectively, by one intensity level. `aeroelastic_morph.gif` is different in kind, differing on
+6,612 of its 8.3 million pixels by up to 51 levels: it is palettized, its 256-entry palette is
+re-derived on each render, and a sub-level change in the raster can move a pixel to a palette entry
+far away in intensity. No plotted quantity moves in any of the three. The other two
+(`validity_regime.png` and `architecture.png`) come back byte-identical, and `make_wing_figure.py`
+also rewrites `wing_figure.json` in the last digits of seven numeric fields.
 
 The rendering itself is deterministic: three consecutive runs on one machine produced byte-identical
-output on every surface. What differs is the environment, so these four files will differ on your
+output on every surface. What differs is the environment, so these three files will differ on your
 machine and match on the one they were rendered on.
 
 ## Running the reproduction changes your clone, and that is expected
@@ -161,13 +161,12 @@ other client. Run one live path at a time.
 
 ## Repository map
 
+Every directory carries a README indexing its own contents.
+
 | path | what it is |
 |---|---|
-| `aeroelastic/a1_aero`, `s1_structure`, `c1_coupled` | the three Tesseracts: API, config and requirements each |
-| `aeroelastic/aero_struct.py`, `model.py` | the physics, and the reference wing and objective every experiment shares |
-| `aeroelastic/*.py` | the experiment drivers, one per result |
-| `aeroelastic/*.json` | the committed records those drivers produced |
-| `scripts/` | the demo, the record verifier, the figure generators, and the Taylor-ladder check two committed records were produced with |
-| `results/` | one report per result, each stating what it does not show |
-| `docs/figures/` | the published figures and a text equivalent for each |
-| `docs/media/` | the demo video |
+| [`aeroelastic/`](../aeroelastic/README.md) | the three Tesseracts, the shared physics and objective, the experiment drivers and their records |
+| [`scripts/`](../scripts/README.md) | the demo, the record verifier, the figure generator, and the retired Taylor-ladder check two records were produced with |
+| [`results/`](../results/README.md) | one report per result, each stating what it does not show |
+| [`docs/figures/`](figures/README.md) | the five published figures, with the record and generator behind each |
+| `docs/misfit-demo.mp4` | the demo video, 4:05, silent |

@@ -20,9 +20,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-EXPERIMENTS = HERE.parent
+ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(EXPERIMENTS))
+sys.path.insert(0, str(ROOT))
 
 import jax.numpy as jnp                                                   # noqa: E402
 

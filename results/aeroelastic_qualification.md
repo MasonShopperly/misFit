@@ -20,12 +20,18 @@ are unchanged. The submission's own qualification runs through the platform's
 
 Four objective/gradient pairings, six design points, four probe directions each.
 
-| pair | objective | gradient | verdict at every point | fitted order |
+| pair | objective | gradient | verdict at every point | fitted order, min–max over 24 probes |
 |---|---|---|---|---|
-| `matched-coupled` | coupled | coupled adjoint | **PASS** 6/6 | 2.00 |
-| `matched-rigid` | rigid | rigid | **PASS** 6/6 | 2.00 |
-| `crossed-rigid` | coupled | rigid | **FAIL** 6/6 | **1.00** |
-| `crossed-frozen` | coupled | frozen-deformation | **FAIL** 6/6 | **1.00** |
+| `matched-coupled` | coupled | coupled adjoint | **PASS** 6/6 | 1.964 – 2.004 |
+| `matched-rigid` | rigid | rigid | **PASS** 6/6 | 2.000 – 2.000 |
+| `crossed-rigid` | coupled | rigid | **FAIL** 6/6 | **1.000 – 1.000** |
+| `crossed-frozen` | coupled | frozen-deformation | **FAIL** 6/6 | **1.000 – 1.000** |
+
+The range is reported rather than a single figure because the worst `matched-coupled` probe fits
+1.964, not 2.00: these are least-squares orders over finite-difference remainders near machine
+precision, where cancellation moves the third decimal. Order 1 is the analytic signature of a
+gradient that is not a derivative of the objective it is paired with, and the two crossed rows sit
+there to within 2e-04.
 
 24 objective calls and 1 gradient call per point, per pair.
 

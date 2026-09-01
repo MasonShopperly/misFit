@@ -30,7 +30,7 @@ assembled from their calls without rewriting either solver into the other's diff
 [Problem](#problem) · [Result](#result) · [Why Tesseract](#why-tesseract) ·
 [Implementation](#implementation) · [Reproduce](#reproduce) · [Limitations](#limitations)
 
-[Demo video — 4:05](docs/media/misfit-demo.mp4), silent, every number drawn from the committed
+[Demo video — 4:05](docs/misfit-demo.mp4), silent, every number drawn from the committed
 records.
 
 ![Three panels. Top left: wing twist from root to tip, with the built-in shape falling to about
@@ -225,27 +225,14 @@ minutes on sixteen cores. `coupled.C1` binds nothing; it is loaded in process th
 `TESSERACT_API_PATH`, the same way the platform's checker loads any component, and reaches the other
 two over those ports. It writes to scratch files, so the clone is left unmodified.
 
-It then compares what it just computed against the committed records, field by field, and reports
-each one as `EXACT MATCH`, `NUMERICALLY CONSISTENT` or `FAILED`. Only `FAILED` produces a non-zero
-exit status. The middle category is there because float64 BLAS does not fix its reduction order
-across runs, so a re-run on your hardware need not land on the same bits; measured drift here sits
-in the 9th to 13th significant digit, against an `rtol` of 1e-6. Call counts, exit codes and
-verdicts are compared by equality with no tolerance at all. Every field that is not bit-identical is
-printed with its deviation, whichever side of the tolerance it falls on, so a consistent run still
-shows you what moved. `aeroelastic_demo.py --self-test` checks those comparison semantics against
-planted cases in about a second.
+It then compares what it just computed against the committed records field by field, reporting each
+as `EXACT MATCH`, `NUMERICALLY CONSISTENT` or `FAILED`, and only `FAILED` exits non-zero. The middle
+category exists because float64 BLAS does not fix its reduction order across runs.
+`aeroelastic_demo.py --self-test` checks those comparison semantics against planted cases in about
+a second.
 
-Figures re-render from the committed records with `scripts/make_media.py` and
-`aeroelastic/make_wing_figure.py`. Three of the PNGs and the GIF come back
-visually identical but not byte-identical, with no plotted quantity moving, so regenerating them
-leaves those four files modified in your working tree. The PNGs differ on 43, 6 and 14 pixels by a
-single intensity level, which is anti-alias rounding. The GIF differs on 0.08 % of its pixels by up
-to 51 levels, which is not: it is palettized, its palette is re-derived on each render, and a
-sub-level change can move a pixel to a distant palette entry. The rendering is deterministic on a
-given machine; what these four track is the environment. Text equivalents for every figure are in
-[`docs/figures/README.md`](docs/figures/README.md).
-
-Full reproduction route, including what changes in your working tree when you run it:
+Full reproduction route — the tolerance semantics, which figures re-render byte-identically, and
+exactly what changes in your working tree when you run any of this:
 [`docs/reproduce.md`](docs/reproduce.md).
 
 ## Limitations
@@ -275,19 +262,17 @@ Full reproduction route, including what changes in your working tree when you ru
 
 ## More detail
 
-- [Technical writeup](technical_writeup.md), the submission document, with the sources this work
-  leans on.
-- [Full reproduction route](docs/reproduce.md), including what changes in your working tree.
-- [Validity regime](results/validity_regime.md), the boundary and its two controls.
-- [Qualification](results/aeroelastic_qualification.md), the four predeclared comparators and the
-  thresholds they were frozen at.
-- [Application result](results/aeroelastic_wing.md), the model validation and the paired
-  optimization.
-- [Composed derivative check](results/native_composed_check.md), `coupled.C1` under
-  `check-gradients`.
+| | |
+|---|---|
+| [`technical_writeup.md`](technical_writeup.md) | the submission document: model, mathematics, experiment design, full results, limitations and sources |
+| [`results/`](results/README.md) | the four evidence reports, one per result, each stating what it does not show |
+| [`aeroelastic/`](aeroelastic/README.md) | the three Tesseracts, the shared model, every experiment driver and its record |
+| [`scripts/`](scripts/README.md) | the demo, the record verifier and the figure generator |
+| [`docs/`](docs/README.md) | the [reproduction route](docs/reproduce.md), the [figures](docs/figures/README.md) and the demo video |
+| [`requirements.txt`](requirements.txt) | the pinned direct dependencies |
 
-Each report states what it does not show, and every number in them is recomputed from a committed
-record rather than retyped.
+Every directory carries a README indexing its own contents, and every number in the reports is
+recomputed from a committed record rather than retyped.
 
 Apache-2.0 · [Tesseract Hackathon 2026](https://pasteurlabs.ai/tesseract-hackathon-2026/)
 (Pasteur Labs) · Track 02, Multi-physics and coupled systems

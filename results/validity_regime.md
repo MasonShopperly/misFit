@@ -161,12 +161,12 @@ stronger, not weaker:
 | load redistribution | 0.7128 | 0.0389 | 0.1286 | 0.2903 |
 | **twist cancellation ratio** | 0.3010 | **−0.2477** | 0.0524 | 0.3226 |
 
-Four thresholds predeclared from stated physical sources, none reaching MCC 0.11 on 289 designs,
-and **the one predeclared from this project's own mechanism account is anti-correlated** — worse
-than chance.
+Four thresholds, each with a stated physical motivation rather than a citation behind the number,
+none reaching MCC 0.11 on 289 designs, and **the one predeclared from this project's own mechanism
+account is anti-correlated** — worse than chance. The thresholds, their formulas and their
+motivations are tabulated in [`aeroelastic_qualification.md`](aeroelastic_qualification.md).
 
-§7 says why, and it is not a failure of imagination. Every one of the four is a function of
-operating-point state alone, and the governing quantity has `‖g_coupled‖` in its denominator — a
-design-space quantity no operating-point heuristic can see. The predictor that would work needs the
-coupled gradient you were trying to avoid computing. That is the argument for a derivative-level
-check at the composition boundary.
+§7 accounts for that. Every one of the four is a function of operating-point state alone, and the
+governing quantity has `‖g_coupled‖` in its denominator — a design-space quantity that
+operating-point state cannot observe. That explains these four scores. It does not exclude a better
+indicator, and nothing measured here rules one out.

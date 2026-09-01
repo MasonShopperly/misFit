@@ -5,24 +5,18 @@
     .venv/bin/python scripts/make_media.py            # render every published surface
     .venv/bin/python scripts/make_media.py --extra    # also the unpublished 16:9 video slate
 
-Surfaces are DESIGNED, not scaled. A three-panel desktop figure shrunk to a phone loses its axis
-labels, its legend and the dashed-versus-solid distinction that carries its argument, so the mobile
-hero is a separate two-panel composition with direct labels, markers as well as colour, and explicit
-root/tip text.
-
 Every plotted number is read from the committed record it belongs to and never retyped.
 
 `--check` IS A DEVELOPER CHECK AND IS NOT PART OF THE DOCUMENTED REPRODUCTION ROUTE, which is why
 the usage lines above omit it. It renders IN PLACE and then compares, so it overwrites the committed
 surfaces and leaves the drifting ones modified in the working tree; `git checkout -- docs/figures`
-puts them back. On a clone with nothing wrong with it, three of the seven do not match:
+puts them back. On a clone with nothing wrong with it, two of the four do not match:
 
     aeroelastic_hero.png          43 px of 1.3 M differ, by 1 intensity level
-    aeroelastic_hero_mobile.png    6 px of 223 k differ, by 1 intensity level
     aeroelastic_morph.gif      6,612 px of 8.3 M differ, by up to 51 intensity levels
 
 What that measures is the rendering environment, not the code. Three consecutive renders on one
-machine produced byte-identical output on all seven surfaces; the difference is between this machine
+machine produced byte-identical output on all four surfaces; the difference is between this machine
 and the one the committed figures were rendered on. The PNG differences are anti-alias rounding. The
 GIF's are not: it is palettized, its 256-entry palette is itself re-derived on each render, and a
 sub-level change in the source raster can move a pixel to a palette entry far away in intensity --
@@ -50,7 +44,6 @@ sys.path.insert(0, str(AE))
 
 import matplotlib                                                         # noqa: E402
 matplotlib.use("Agg")
-matplotlib.rcParams["svg.hashsalt"] = "misfit"                            # deterministic SVG ids
 import jax.numpy as jnp                                                   # noqa: E402
 import matplotlib.patches as mpatches                                     # noqa: E402
 import matplotlib.pyplot as plt                                           # noqa: E402
@@ -90,64 +83,6 @@ def despine(ax, keep=("left", "bottom")):
         ax.spines[sp].set_visible(sp in keep)
     ax.spines["left"].set_color(GRID)
     ax.spines["bottom"].set_color(GRID)
-
-
-# ------------------------------------------------------------------ mobile hero (360 px wide)
-def mobile_hero(sv, out: Path) -> None:
-    """Two panels. Readable at 360 px: direct labels, markers, no legend, root and tip named."""
-    a, c = state(np.asarray(sv["aero_only"]["x"])), state(np.asarray(sv["optimize"]["x"]))
-    drag_excess = 100.0 * (a["cdi"] / c["cdi"] - 1.0)
-
-    fig = plt.figure(figsize=(3.60, 6.20), dpi=100)
-    gs = fig.add_gridspec(2, 1, height_ratios=[1.15, 1.0], hspace=0.55,
-                          left=0.205, right=0.965, top=0.858, bottom=0.075)
-    fig.suptitle("The air twists the wing\nthat is lifting it", fontsize=15, color=INK,
-                 weight="bold", y=0.975, linespacing=1.35)
-
-    ax = fig.add_subplot(gs[0])
-    ax.axhline(0, color=GRID, lw=1)
-    k = np.linspace(0, len(c["eta"]) - 1, 9).astype(int)
-    ax.plot(c["eta"], c["theta_g"], color=MUTED, lw=2.0, ls=(0, (5, 3)))
-    ax.plot(c["eta"][k], c["theta_g"][k], "s", color=MUTED, ms=5.5)
-    ax.plot(c["eta"], c["theta_g"] + c["theta_e"], color=COUPLED, lw=2.6)
-    ax.plot(c["eta"][k], (c["theta_g"] + c["theta_e"])[k], "o", color=COUPLED, ms=6)
-    ax.fill_between(c["eta"], c["theta_g"], c["theta_g"] + c["theta_e"],
-                    color=COUPLED, alpha=0.13)
-    mid = len(c["eta"]) // 2
-    ax.annotate("as built", (c["eta"][mid], c["theta_g"][mid]),
-                textcoords="offset points", xytext=(-6, -22), fontsize=11.5, color=MUTED,
-                ha="center", weight="bold")
-    ax.annotate("in flight", (c["eta"][mid], (c["theta_g"] + c["theta_e"])[mid]),
-                textcoords="offset points", xytext=(-6, 12), fontsize=11.5, color=COUPLED,
-                ha="center", weight="bold")
-    ax.set_xlim(-0.03, 1.03)
-    ax.set_xticks([0, 1])
-    ax.set_xticklabels(["root", "tip"], fontsize=12, color=INK)
-    ax.set_ylabel("twist  (degrees)", fontsize=11.5, color=MUTED)
-    ax.tick_params(axis="y", labelsize=11, colors=MUTED)
-    despine(ax)
-
-    ax2 = fig.add_subplot(gs[1])
-    vals = [c["cdi"], a["cdi"]]
-    ax2.barh([1, 0], vals, height=0.52, color=[COUPLED, RIGID])
-    for y, v, lab in ((1, c["cdi"], "both simulators"), (0, a["cdi"], "air only")):
-        ax2.text(v * 0.035, y + 0.30, lab, fontsize=12, color=INK, weight="bold", va="bottom")
-        ax2.text(v - v * 0.03, y, f"{v:.5f}", fontsize=11.5, color="white", va="center",
-                 ha="right", weight="bold")
-    ax2.annotate(f"+{drag_excess:.0f}%", (a["cdi"], 0), textcoords="offset points",
-                 xytext=(7, 0), fontsize=14, color=RIGID, weight="bold", va="center")
-    ax2.set_xlim(0, max(vals) * 1.30)
-    ax2.set_ylim(-0.72, 1.72)
-    ax2.set_yticks([])
-    ax2.set_xticks([])
-    ax2.set_title("Use only the air simulator\nand it costs you drag",
-                  fontsize=13, color=INK, pad=10, linespacing=1.3)
-    ax2.text(0, -0.40, "induced drag coefficient $C_{D_i}$", fontsize=11, color=INK)
-    ax2.text(0, -0.62, "same lift  ·  same structure", fontsize=11, color=MUTED)
-    despine(ax2, keep=())
-
-    fig.savefig(out, **SAVE)
-    plt.close(fig)
 
 
 # ------------------------------------------------------------------ desktop hero
@@ -294,7 +229,7 @@ def landscape(sv, out: Path, size, dpi, title_fs, big_fs) -> None:
 
 
 # ------------------------------------------------------------------ architecture, drawn not parsed
-def architecture(out_svg: Path, out_png: Path) -> None:
+def architecture(out_png: Path) -> None:
     """A deterministic architecture drawing with a reproducible source.
 
     Drawn with matplotlib rather than Mermaid, so it renders the same everywhere.
@@ -303,7 +238,7 @@ def architecture(out_svg: Path, out_png: Path) -> None:
     qualification verdict is routed around the OUTSIDE on the right. The one thing this diagram must
     not do is suggest the check sits inside the optimizer loop.
     """
-    for out, dpi in ((out_svg, 100), (out_png, 150)):
+    for out, dpi in ((out_png, 150),):
         fig = plt.figure(figsize=(10.6, 6.4), dpi=dpi)
         fig.patch.set_facecolor(PAPER)
         ax = fig.add_axes([0, 0, 1, 1])
@@ -370,87 +305,6 @@ def architecture(out_svg: Path, out_png: Path) -> None:
 
         fig.savefig(out, **SAVE)
         plt.close(fig)
-
-
-# ------------------------------------------------------------------ architecture for a narrow screen
-def architecture_mobile(out_png: Path) -> None:
-    """The same system, laid out for 360 px. Designed, not scaled.
-
-    The desktop diagram is 1590 px wide and reads left to right; at a phone's width its box text is
-    unreadable. This is a separate composition that reads top to bottom, which is the direction a
-    phone scrolls -- so the ordering of the two steps carries the one thing the diagram exists to
-    say: the check runs once, before the optimizer starts.
-
-    Deliberately reduced. No endpoint names and no call counts: at this width each of those costs a
-    line the load-bearing logic needs. The checking step is named as it is on the desktop diagram,
-    `coupled.C1 + check-gradients`, because a step labelled only with the project name reads as a
-    bespoke instrument rather than the platform's own tool run against the assembled objective.
-    """
-    fig = plt.figure(figsize=(3.60, 9.00), dpi=100)
-    fig.patch.set_facecolor(PAPER)
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 100); ax.set_ylim(0, 250); ax.axis("off")
-
-    L, R, CX = 13.0, 95.0, 54.0
-
-    def box(y, h, title, sub, edge, fill, x0=L, x1=R, ls="solid", tfs=12.0, tcol=INK):
-        ax.add_patch(mpatches.FancyBboxPatch(
-            (x0, y), x1 - x0, h, boxstyle="round,pad=0.9", linewidth=1.8, linestyle=ls,
-            edgecolor=edge, facecolor=fill, zorder=2))
-        cx = (x0 + x1) / 2
-        ty = y + h - 4.6 if sub else y + h / 2
-        ax.text(cx, ty, title, ha="center", va="center" if not sub else "top",
-                fontsize=tfs, color=tcol, weight="bold", zorder=3)
-        if sub:
-            ax.text(cx, y + h - 11.0, sub, ha="center", va="top", fontsize=10.0,
-                    color=MUTED, zorder=3, linespacing=1.35)
-
-    def down(x, y1, y2, col=INK, ls="solid"):
-        ax.annotate("", (x, y2), (x, y1), zorder=1, arrowprops=dict(
-            arrowstyle="-|>", color=col, lw=2.0, linestyle=ls, shrinkA=0, shrinkB=0))
-
-    def header(y, text, col):
-        ax.text(L, y, text, ha="left", va="center", fontsize=10.5, color=col, weight="bold")
-
-    ax.text(CX, 246, "The check runs once,\nbefore the optimizer starts.", ha="center", va="top",
-            fontsize=14.5, color=INK, weight="bold", linespacing=1.3)
-
-    DASH = (0, (4, 3))
-    header(226, "STEP 1 — RUNS ONCE", RIGID)
-    box(200, 20, "the assembled objective", "and the gradient offered for it",
-        RIGID, "#fff1f0", ls=DASH, tfs=12.0)
-    down(CX, 200, 193, RIGID, DASH)
-    box(167, 24, "coupled.C1  +  check-gradients", "is this the gradient\nof this objective?",
-        RIGID, "#fff1f0", ls=DASH, tfs=11.0)
-    down(CX, 167, 160, RIGID, DASH)
-    box(134, 24, "accepted", "the optimizer\nmay start", COUPLED, "#ddf4ff",
-        x0=L, x1=52.0, tfs=12.5, tcol=COUPLED)
-    box(134, 24, "disqualified", "it may not", RIGID, "#fff1f0",
-        x0=56.0, x1=R, ls=DASH, tfs=12.5, tcol=RIGID)
-    down(32.5, 134, 127, COUPLED)
-
-    header(121, "STEP 2 — EVERY ITERATION", COUPLED)
-    box(100, 15, "design", "twist  ·  stiffness", INK, "#f6f8fa")
-    down(CX, 100, 94)
-    box(79, 15, "aerodynamics", "lifting line", COUPLED, "#ddf4ff")
-    down(36, 78.4, 64.6, COUPLED)
-    ax.text(24.0, 71.5, "loads", ha="center", va="center", fontsize=10.5, color=COUPLED)
-    down(72, 64.6, 78.4, COUPLED)
-    ax.text(84.0, 71.5, "twist", ha="center", va="center", fontsize=10.5, color=COUPLED)
-    box(49, 15, "structure", "torsion beam", COUPLED, "#ddf4ff")
-    down(CX, 49, 43)
-    box(28, 15, "coupled aircraft", "drag + mass at fixed lift", INK, "#f6f8fa")
-    down(CX, 28, 22)
-    box(7, 15, "optimizer", "uses the accepted gradient", INK, "#f6f8fa")
-
-    ax.plot([L, 6, 6, L - 1.4], [14.5, 14.5, 107.5, 107.5], color=INK, lw=2.0, zorder=1)
-    ax.annotate("", (L, 107.5), (L - 1.4, 107.5), zorder=1, arrowprops=dict(
-        arrowstyle="-|>", color=INK, lw=2.0, shrinkA=0, shrinkB=0))
-    ax.text(2.6, 61, "the next wing", rotation=90, ha="center", va="center",
-            fontsize=10.0, color=MUTED)
-
-    fig.savefig(out_png, **SAVE)
-    plt.close(fig)
 
 
 # ------------------------------------------------------------------ the two designs, morphing
@@ -618,7 +472,6 @@ def validity_regime(sv, out: Path) -> None:
 TARGETS = {
     "validity_regime.png": ("gradient alignment, two factors", validity_regime),
     "aeroelastic_hero.png": ("desktop hero", desktop_hero),
-    "aeroelastic_hero_mobile.png": ("360 px mobile hero", mobile_hero),
 }
 
 # A 16:9 slate for video use. It is presentation rather than evidence, this repository does not
@@ -630,9 +483,9 @@ EXTRA_TARGETS = {
 }
 
 
-# The three surfaces measured as not byte-reproducible on a healthy clone; see the module
-# docstring for the per-surface pixel counts. Named so `--check` can separate them from a fourth.
-KNOWN_DRIFT = {"aeroelastic_hero.png", "aeroelastic_hero_mobile.png", "aeroelastic_morph.gif"}
+# The two surfaces measured as not byte-reproducible on a healthy clone; see the module docstring
+# for the per-surface pixel counts. Named so `--check` can separate them from a genuine fault.
+KNOWN_DRIFT = {"aeroelastic_hero.png", "aeroelastic_morph.gif"}
 
 
 def render(extra: bool = False) -> list[Path]:
@@ -644,10 +497,8 @@ def render(extra: bool = False) -> list[Path]:
         fn(sv, p)
         made.append(p)
     wing_morph(sv, FIG / "aeroelastic_morph.gif")
-    architecture(FIG / "architecture.svg", FIG / "architecture.png")
-    architecture_mobile(FIG / "architecture_mobile.png")
-    made += [FIG / "aeroelastic_morph.gif", FIG / "architecture.svg",
-             FIG / "architecture.png", FIG / "architecture_mobile.png"]
+    architecture(FIG / "architecture.png")
+    made += [FIG / "aeroelastic_morph.gif", FIG / "architecture.png"]
     return made
 
 

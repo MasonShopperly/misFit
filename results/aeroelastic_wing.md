@@ -4,8 +4,8 @@ The submission's primary application. Two served Tesseracts hold the two halves 
 aeroelastic problem; a cross-component check qualifies the gradient providers once; the verified
 coupled gradient then tailors the wing.
 
-Every number below comes from a committed record and is recomputed by the scripts named at the foot
-of this report.
+Every number below comes from a committed record except where the table marks it otherwise, and is
+recomputed by the scripts named at the foot of this report.
 
 ## Model
 
@@ -27,16 +27,8 @@ aerodynamic centre, sea level, 80 m/s, trimmed to `C_L` = 0.50.
 **Design variables**: three geometric-twist control points and three log-stiffness control points.
 **Objective**: induced drag plus a structural-mass proxy, at fixed trimmed lift.
 
-## Components
-
-| component | physics | differentiation | never sees |
-|---|---|---|---|
-| `aero.A1` | lifting-line aerodynamics | **JAX autodiff** | that a structure exists |
-| `struct.S1` | cantilever torsion | **hand-derived adjoint, NumPy** | what a lift coefficient is |
-
-The forward state is a partitioned fixed point between them. The gradient is that loop transposed:
-the aerodynamic VJP feeds the structural VJP feeds the aerodynamic VJP until the adjoint of the
-incidence converges. Neither component has a route that avoids the other.
+The two components and what each one cannot see:
+[`../aeroelastic/README.md`](../aeroelastic/README.md).
 
 ## Validation, against closed forms
 
@@ -61,29 +53,16 @@ moves divergence in the direction the literature requires.
 | coupled adjoint across HTTP vs monolithic gradient | **9.0e-11** relative, worst case |
 | observed contraction factor of the fixed point | **q/q_D**, to four digits |
 
-The last is worth stating plainly: the number of times the two services must talk is set by how
-close the wing is to aeroelastic divergence — 12, 30 and 57 round trips at q/q_D = 0.099, 0.397 and
-0.621.
+Record: [`../aeroelastic/served_verification.json`](../aeroelastic/served_verification.json),
+written by [`../aeroelastic/run_served.py`](../aeroelastic/run_served.py).
 
 ## Gradient qualification
-
-The aerodynamic component is a complete, correct solver with its own derivative endpoints. Asked
-for a gradient it returns the exact derivative **of the rigid-wing objective**. The only thing wrong
-with it is that the aircraft is not rigid, and no endpoint on that component can say so.
 
 Run **in process**, against callables rather than URLs: the coupled objective is not itself a
 served Tesseract, so the four-way comparison is made locally. The **crossed-rigid** row is the one
 that also ran over HTTP, inside the served vertical, where it returned the same FAIL at order 1.00.
-
-| pair | verdict | worst fitted Taylor order |
-|---|---|---|
-| coupled objective + coupled gradient | **PASS** at every point | 1.96 |
-| **rigid objective + rigid gradient** | **PASS** at every point | **2.00** |
-| coupled objective + rigid gradient | **FAIL** at every point | **1.00** |
-| coupled objective + frozen-deformation gradient | **FAIL** at every point | 1.00 |
-
-Order 1 is the analytic signature of a gradient that is not a derivative of the objective it is
-paired with. **Cost: 12 evaluations of the coupled objective, once, before the optimizer starts.**
+Verdicts, probe counts and the fitted Taylor orders:
+[`aeroelastic_qualification.md`](aeroelastic_qualification.md).
 
 **Driven by the aerodynamic component's own gradient, the same served pipeline reaches a different
 wing.** Its own rigid model scores that wing **0.9345** — effectively a tie with the coupled result.
@@ -120,25 +99,23 @@ L-BFGS-B with box bounds, every objective and gradient crossing the service boun
 | `aero.A1` | **12,225** | **2,227** |
 | `struct.S1` | **12,225** | **2,227** |
 
-![Two wings, and where the aerodynamic-only gradient stops describing one of them](../docs/figures/aeroelastic_wings.png)
+![Three stacked panels comparing two wings, red for the aerodynamic-gradient-only design and blue
+for the coupled one, both trimmed to C_L = 0.50 at 80 m/s. Top: lift per span against spanwise
+station, headed "same lift, same structure — and 20 % more induced drag, 0.00598 against 0.00499".
+Middle: twist in degrees from root to tip, dashed as built and solid in flight, both designs at
+q/q_D 0.75. Bottom: the measured-to-claimed slope ratio along the straight path from the
+aerodynamic-only design to the coupled one, with all 41 sampled points inside a red band below the
+0.01 threshold, annotated "no step size helps — the gradient itself must change", and clipped at
+the left endpoint where the ratio reaches
+−24.4.](../docs/figures/aeroelastic_wings.png)
 
 ## Limitations
 
-- **Reduced order.** Lifting line plus a torsion beam. Not Navier–Stokes, not a full aircraft, and
-  not valid at low aspect ratio, with sweep, in compressible flow, or near stall.
-- **Static aeroelasticity only.** No mass axis, so no flutter. On an unswept wing of this
-  arrangement flutter can precede divergence, and this model is silent about that — silence is not
-  a claim of safety.
-- **Synthetic benchmark.** A defensible reference case, not a measured aircraft, and sized by a
-  single 1 g cruise objective rather than by the manoeuvre, gust and strength cases that set real
-  wing stiffness.
-- **The optimizer spends divergence margin.** Both arms drive torsional stiffness to their lower
-  bound and end at `q/q_D` = 0.747 against 0.371 at the starting design. The bound stops them, not a
-  stability constraint.
-- **Qualification is local and directional.** It certifies the pairing at the points and directions
-  tested. It is not a proof of global correctness.
-- **No novelty is claimed for the aerostructural solver.** OpenAeroStruct and MACH-Aero already do
-  coupled aerostructural optimisation with analytic coupled adjoints.
+Model scope, the `n` = 1 caveat, the divergence margin the optimizer spends, and the bound on what
+qualification establishes are stated in full in
+[`../technical_writeup.md` §8](../technical_writeup.md#8-limitations). One limitation is specific to
+this report:
+
 - **The reproduction path serves process-level.** `aero.A1` and `struct.S1` both build with
   `tesseract build` and serve as containers with the port published, returning values matching the
   source they were built from at exactly zero relative error over six checks. Every path in this
@@ -148,12 +125,21 @@ L-BFGS-B with box bounds, every objective and gradient crossing the service boun
 ## Reproduce
 
 ```bash
-.venv/bin/python scripts/aeroelastic_demo.py                       # replay, under a second
-.venv/bin/python scripts/aeroelastic_demo.py --live                # serve, qualify, optimize
-.venv/bin/python aeroelastic/validate.py         # closed-form checks
-.venv/bin/python aeroelastic/verify_adjoint.py   # the hand adjoint, three ways
-.venv/bin/python aeroelastic/qualification.py    # the four pairs
+.venv/bin/python scripts/aeroelastic_demo.py           # replay, under a second
+.venv/bin/python scripts/aeroelastic_demo.py --live    # serve, qualify, optimize
+.venv/bin/python aeroelastic/validate.py               # the closed-form checks above
+.venv/bin/python aeroelastic/verify_adjoint.py         # the hand adjoint, three ways
+.venv/bin/python aeroelastic/qualification.py          # the four pairs
+.venv/bin/python aeroelastic/run_served.py             # the served forward and adjoint agreements
+.venv/bin/python aeroelastic/run_served_optimize.py    # the two arms; rewrites served_optimize.json
+.venv/bin/python aeroelastic/make_wing_figure.py       # the 41-point path scan and the figure above
 ```
+
+Records behind this report:
+[`served_optimize.json`](../aeroelastic/served_optimize.json) (the two arms and the optimization),
+[`validation.json`](../aeroelastic/validation.json) (the closed forms),
+[`served_verification.json`](../aeroelastic/served_verification.json) (the served agreements),
+[`wing_figure.json`](../aeroelastic/wing_figure.json) (the path scan).
 
 ## Evidence
 
