@@ -4,7 +4,7 @@
 This module is the physics only. No constant here belongs to an experimental plan; the plan
 constants live in `model.py`.
 
-MODEL, stated so it can be checked rather than believed.
+MODEL.
 
 Aerodynamics -- classical Prandtl lifting line in Glauert's Fourier form. With
 `y = -(b/2) cos(t)` and `Gamma(t) = 2 b V sum_n A_n sin(n t)`, the induced angle is

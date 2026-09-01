@@ -104,8 +104,10 @@ in-process reference — the 1.6e-12 and 9.0e-11 agreements. `run_native_compose
 `coupled.C1` and runs the platform's own `tesseract-runtime check-gradients` against it, the
 experiment behind [`results/native_composed_check.md`](../results/native_composed_check.md), with
 its points and settings fixed before the composed component existed. `check_native_composed.py`
-re-derives every number in that report from the committed record and fails if any disagrees; it
-needs no ports and takes under a second.
+re-derives that report's verdicts, counts, rejected values and wall times from the committed
+record and fails if any disagrees. The three values the report marks *console; not persisted* are
+the exception, and they are marked because the record does not hold them. It needs no ports and
+takes under a second.
 
 ## Regenerate what is published
 
@@ -120,20 +122,14 @@ read only committed records and take about ninety seconds, and write only the su
 repository publishes. What each figure plots, and the record behind it, are in
 [`docs/figures/README.md`](figures/README.md).
 
-Re-rendering leaves three of the five figures modified, and that is expected. Two are anti-alias
-rounding: `aeroelastic_hero.png` and `aeroelastic_wings.png` differ on 43 and 14 pixels
-respectively, by one intensity level. `aeroelastic_morph.gif` is different in kind, differing on
-6,612 of its 8.3 million pixels by up to 51 levels: it is palettized, its 256-entry palette is
-re-derived on each render, and a sub-level change in the raster can move a pixel to a palette entry
-far away in intensity. No plotted quantity moves in any of the three. The other two
-(`validity_regime.png` and `architecture.png`) come back byte-identical, and `make_wing_figure.py`
-also rewrites `aeroelastic/records/wing_figure.json` in the last digits of seven numeric fields.
+On the machine they were rendered on, the four PNGs come back byte-identical and
+`aeroelastic_morph.gif` does not: it is palettized, its 256-entry palette is re-derived on each
+render, and a sub-level change in the raster can move a pixel to a palette entry far away in
+intensity. No plotted quantity moves. `make_wing_figure.py` also rewrites
+`aeroelastic/records/wing_figure.json` in the last digits of seven numeric fields. On another
+machine the PNGs may differ by anti-alias rounding.
 
-The rendering itself is deterministic: three consecutive runs on one machine produced byte-identical
-output on every surface. What differs is the environment, so these three files will differ on your
-machine and match on the one they were rendered on.
-
-## Running the reproduction changes your clone, and that is expected
+## What a reproduction run changes in your clone
 
 The measurement scripts rewrite the record they own. After running the measurement and
 verification scripts, `studies/sweep_speed.py` included, `git status` shows five modified records,
@@ -149,12 +145,12 @@ not landing on the same bits twice. Measured on a fresh clone against the commit
 | `records/served_verification.json` | 14 | 1.8e-02, on a residual near 1e-12 |
 
 **Across all five: zero non-numeric changes and zero key-set changes.** Every verdict, count,
-classification and label is identical. The 7.1e-03 outlier is worth understanding rather than
-waving away: those fields are least-squares *fitted convergence orders* over finite-difference
-remainders near machine precision, where cancellation dominates. They move in the third decimal —
-1.9642 against 1.9782 — around an expected value of 2 and against a PASS threshold of 1.7, so they
-are nowhere near changing a verdict. Every headline number, including the 289-design counts and the
-four comparators' confusion matrices, reproduces exactly.
+classification and label is identical. The 7.1e-03 outlier has a cause: those fields are
+least-squares *fitted convergence orders* over finite-difference remainders near machine precision,
+where cancellation dominates. They move in the third decimal — 1.9642 against 1.9782 — around an
+expected value of 2 and against a PASS threshold of 1.7, so they are nowhere near changing a
+verdict. Every headline number, including the 289-design counts and the four comparators' confusion
+matrices, reproduces exactly.
 
 `records/platform_checker_ae.json` is the sixth record a run rewrites, and it is the one record that
 rewrites *identically*: its checker is seeded and its counts come from the declared shapes, so
@@ -183,4 +179,4 @@ Every directory carries a README indexing its own contents.
 | [`scripts/`](../scripts/README.md) | the demo and the two figure generators |
 | [`results/`](../results/README.md) | one report per result, each stating what it does not show |
 | [`docs/figures/`](figures/README.md) | the five published figures, with the record and generator behind each |
-| `docs/misfit-demo.mp4` | the demo video, 4:05, silent |
+| `docs/misfit-demo.mp4` | the demo video, 4:05 |

@@ -16,5 +16,6 @@ does not show.
 The headline is the first: 31 of 289 designs fail the step criterion, 30 of them uphill, and the
 inversion needs both strong coupling and proximity to the coupled optimum rather than either alone.
 
-Every number in these reports is recomputed from a committed record rather than retyped. How to
-re-run any of them: [`docs/reproduce.md`](../docs/reproduce.md).
+Every number in these reports is recomputed from a committed record rather than retyped, except the
+few marked *console; not persisted* where the producing script prints a value it does not store. How
+to re-run any of them: [`docs/reproduce.md`](../docs/reproduce.md).

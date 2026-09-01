@@ -8,7 +8,7 @@ The check runs ONCE, before the optimizer starts, and the optimizer then uses th
 qualified. It is not re-checked per iteration: the cross-component check separates the pairs for 24
 forward evaluations, and nothing in this repository measures what continuous re-checking would buy.
 
-THE RIGID PROVIDER IS NOT A CONTRIVANCE HERE -- IT IS THE AERODYNAMIC COMPONENT USED ALONE.
+THE RIGID PROVIDER IS THE AERODYNAMIC COMPONENT USED ALONE.
 `aero.A1` is a complete, correct, self-consistent aerodynamic solver with its own derivative
 endpoints. Ask it for a gradient and you get the exact derivative of the rigid-wing objective. The
 only thing wrong with it is that the aircraft is not rigid, and no endpoint on A1 can tell you that.

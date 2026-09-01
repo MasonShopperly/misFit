@@ -91,7 +91,7 @@ def main() -> int:
     fig = plt.figure(figsize=(10.6, 8.4), dpi=130)
     gs = fig.add_gridspec(3, 1, height_ratios=[1.0, 1.0, 1.15], hspace=0.62,
                           left=0.095, right=0.965, top=0.885, bottom=0.075)
-    fig.suptitle("A flexible wing cannot be designed by the aerodynamic solver alone",
+    fig.suptitle("At the design condition, the aerodynamic solver alone costs 19.9 % more induced drag",
                  fontsize=15.5, color=INK, y=0.975, weight="bold")
     fig.text(0.53, 0.925, "both wings trimmed to the same lift,  $C_L$ = 0.50  at 80 m/s",
              ha="center", fontsize=11, color=MUTED)

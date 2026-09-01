@@ -27,8 +27,7 @@ optimizer ever chose it.
 Dynamic pressure alone does not destroy the rigid gradient's usefulness on this wing. Across the
 entire flyable range, up to 99 % of the divergence pressure, the rigid direction at a generic design
 remains a descent direction and loses only 8 % of the available first-order decrease. That is a
-negative result against this project's own headline framing, and it is the first measurement on the
-page.
+negative result against this project's own headline framing.
 
 ## Control 2 — approach the optimum at fixed condition
 
@@ -65,8 +64,7 @@ dynamic pressure at all, so **‖g_rigid‖ = 3.7250 at every speed, spread exac
 provider returns the *same vector* for every flight condition the aircraft will ever see. Its error
 is therefore a fixed quantity, while the coupled gradient shrinks as the design approaches the
 coupled optimum. A fixed error dominates a shrinking signal. The place where that happens is the
-last neighbourhood an optimizer visits, and the only one where the design decision is actually
-taken.
+last neighbourhood an optimizer visits.
 
 ## Relative-gradient-error interpretation
 
@@ -78,7 +76,7 @@ computes:
     rel < 1   =>   g_cheap . g_coupled >= ||g_coupled||^2 - ||e|| ||g_coupled|| > 0
 ```
 
-— two lines, and the cheap gradient is still a descent direction. That is the relative-gradient-error
+That is the relative-gradient-error
 condition of Carter, *SIAM J. Numer. Anal.* 28(1):251–265 (1991). Coupling grows `‖e‖`; proximity to
 the coupled optimum shrinks `‖g_coupled‖`. One ratio, two ways to move it.
 
@@ -125,8 +123,7 @@ are tabulated in [`aeroelastic_qualification.md`](aeroelastic_qualification.md).
 
 The relative-error account above explains those scores. Every one of the four is a function of
 operating-point state alone, and the governing quantity has `‖g_coupled‖` in its denominator — a
-design-space quantity that operating-point state cannot observe. It does not exclude a better
-indicator, and nothing measured here rules one out.
+design-space quantity that operating-point state cannot observe. It does not exclude a better indicator.
 
 ## Implication for qualification
 

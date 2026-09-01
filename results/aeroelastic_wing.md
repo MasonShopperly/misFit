@@ -71,13 +71,11 @@ on **462 of 540 sampled checks**. Verdict table, cost and coverage:
 
 **Driven by the aerodynamic component's own gradient, the same served pipeline reaches a different
 wing.** Its own rigid model scores that wing **0.9345** — effectively a tie with the coupled result.
-The real coupled aircraft scores it **1.0851: 16.2 % worse**, carrying **19.9 % more induced drag**
+The coupled model scores it **1.0851: 16.2 % worse**, carrying **19.9 % more induced drag**
 at the same trimmed lift and the same structure. Both arms end at the stiffness bound with an
 identical mass proxy, so the comparison isolates the aerodynamic consequence alone.
 
-Along the straight path between the two designs the aerodynamic-only gradient fails the descent
-test at every one of 41 sampled points — "uphill" here means the measured-to-claimed slope ratio
-falls below the same η₁ = 0.01 the diagnostic uses, not merely below zero — with a worst cosine of **−0.997** against the coupled gradient. The slope ratio
+Along the straight path between the two designs the aerodynamic-only gradient fails the descent test at every one of 41 sampled points, with a worst cosine of **−0.997** against the coupled gradient. "Uphill" here means the measured-to-claimed slope ratio falls below the same η₁ = 0.01 the diagnostic uses, not merely below zero. The slope ratio
 reaches −24.4 at the left endpoint, where that gradient sits at its own optimum and the ratio is
 ill-conditioned.
 
@@ -125,7 +123,7 @@ this report:
   `tesseract build` and serve as containers with the port published, returning values matching the
   source they were built from at exactly zero relative error over six checks. Every path in this
   repository nevertheless serves them process-level through `tesseract-runtime`, so the container
-  route is not the one these numbers came from, and no image has been pushed anywhere.
+  route is not the one these numbers came from.
 
 ## Reproduce
 

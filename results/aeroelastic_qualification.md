@@ -11,18 +11,17 @@ find that region.
 
 This is not how the submission qualifies a gradient. That is done by pointing the platform's own
 `tesseract-runtime check-gradients` at the composed `coupled.C1` Tesseract, and the evidence for it
-is [`native_composed_check.md`](native_composed_check.md). Neither this nor that is the submission's
-headline; the validity boundary in [`validity_regime.md`](validity_regime.md) is.
+is [`native_composed_check.md`](native_composed_check.md). The submission's headline is the validity
+boundary in [`validity_regime.md`](validity_regime.md).
 
 ## Predeclared heuristics
 
 Four candidates were predeclared and scored against the committed validity map's firing set:
 **31 firing of 289 designs.**
 
-These are the four as they were frozen, before any of them was evaluated. Each threshold has a stated
-physical motivation; **none of the four numbers is established by a citation**, and saying otherwise
-would overstate them. What predeclaration buys here is that no threshold could be chosen to fit an
-outcome, not that the literature nominated these values.
+Each threshold has a stated physical motivation; **none of the four numbers is established by a
+citation**. What predeclaration buys here is that no threshold could be chosen to fit an outcome,
+not that the literature nominated these values.
 
 | comparator | formula | threshold | motivation for the number |
 |---|---|---|---|
@@ -55,7 +54,7 @@ The twist-cancellation ratio scores worst, at 0.3010 with 181 false positives, a
 because the validity map's shape suggests elastic washin cancelling geometric washout is the
 mechanism. As a description of where firing happens that still looks right. As a predictor it is the
 weakest of the four. A correct account of a mechanism is not the same thing as a usable threshold on
-it, and it was scored at the value it was predeclared at rather than tuned afterwards.
+it.
 
 No threshold was adjusted after scoring, and none of the four is reported with a post-hoc best value.
 
@@ -73,8 +72,8 @@ excludes it. The result is that four obvious candidates, chosen in advance, do n
 
 ## Taylor-ladder rows in the record
 
-`qualification.json` also carries 24 rows under `part1_checker`, from a local Taylor-order ladder run
-over four objective/gradient pairings at six design points, four probe directions each. It is
+`qualification.json` also carries 24 rows under `part1_checker`, from a local Taylor-order ladder
+run over four objective/gradient pairings at six design points, four probe directions each. It is
 retained because the record is committed evidence and
 [`../aeroelastic/verification/legacy_taylor_check.py`](../aeroelastic/verification/legacy_taylor_check.py)
 reproduces it unchanged. Its verdicts agree with the served route: `matched-coupled` and
@@ -83,9 +82,8 @@ reproduces it unchanged. Its verdicts agree with the served route: `matched-coup
 objective it is paired with.
 
 Note that `crossed-rigid` fails at every point, including points where the validity map shows the
-rigid gradient is still a good descent direction (r̂ ≈ 1.73). That is not a contradiction: whether a
-gradient *is* the derivative of an objective and whether a step along it is *worth taking* are
-different questions. A gradient can be the wrong derivative and still point downhill.
+rigid gradient is still a good descent direction (r̂ ≈ 1.73). That is not a contradiction: a
+gradient can be the wrong derivative and still point downhill.
 
 ## Reproduce
 

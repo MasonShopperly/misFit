@@ -23,7 +23,7 @@ run holds server logs and call counts, is regenerated every time, and is ignored
 | [`validation.json`](validation.json) | [`verification/validate.py`](../verification/validate.py) |
 | [`wing_figure.json`](wing_figure.json) | [`scripts/make_wing_figure.py`](../../scripts/make_wing_figure.py) |
 
-The table is not decoration: four records do not share a stem with their producer —
+Four records do not share a stem with their producer —
 `speed_sweep.json` comes from `sweep_speed.py`, `served_verification.json` from `run_served.py`,
 `validation.json` from `validate.py`, `platform_checker_ae.json` from `run_platform_checker_ae.py` —
 and `wing_figure.json` is the one record written from outside `aeroelastic/`, because the file that

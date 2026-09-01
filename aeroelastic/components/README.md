@@ -12,7 +12,7 @@ an API, a config and a requirements file and nothing else.
 | [`structure/`](structure/README.md) | `struct.S1`, cantilever torsion beam | hand-derived adjoint, NumPy and SciPy |
 | [`coupled/`](coupled/README.md) | `coupled.C1`, the assembled objective | none of its own; delegates to A1 and S1 over HTTP |
 
-The directory names read; the identities `aero.A1`, `struct.S1` and `coupled.C1` are what the
+The directory names are descriptive; the identities `aero.A1`, `struct.S1` and `coupled.C1` are what the
 records, the reports and the running services use, and they are set in each `tesseract_config.yaml`.
 
 None of the three imports [`core/`](../core/README.md), and none declares any `package_data`: every

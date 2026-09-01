@@ -2,10 +2,8 @@
 """coupled.C1 — the assembled aeroelastic objective, exposed as one Tesseract. A facade, not a model.
 
 WHY THIS EXISTS. `tesseract-runtime check-gradients` compares a component's declared derivative
-against central finite differences of THAT component's own `apply`. Run on `aero.A1` and
-`struct.S1` it passes both, and this project concluded from that the platform cannot ask whether a
-derivative belongs to the ASSEMBLED objective -- because the assembled objective lives in neither
-module.
+against central finite differences of THAT component's own `apply`. Run on `aero.A1` and `struct.S1` it passes both, which settles nothing about the ASSEMBLED
+objective, because that objective lives in neither module.
 
 That is a statement about where the boundary was drawn, not about the checker. Draw it here instead
 and the platform can ask the question directly.

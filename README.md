@@ -1,6 +1,6 @@
 # misFit
 
-Measuring where a rigid-wing aerodynamic gradient stops being a reliable basis for designing a
+Measuring where a rigid-wing aerodynamic gradient stops being a useful basis for designing a
 flexible wing.
 
 A wing twists under the air holding the aircraft up, and the twist changes the lift, so optimising a
@@ -30,12 +30,13 @@ assembled from their calls without rewriting either solver into the other's diff
 [Problem](#problem) · [Result](#result) · [Why Tesseract](#why-tesseract) ·
 [Implementation](#implementation) · [Reproduce](#reproduce) · [Limitations](#limitations)
 
-[Demo video — 4:05](docs/misfit-demo.mp4), silent, every number drawn from the committed
+[Demo video — 4:05](docs/misfit-demo.mp4), every number drawn from the committed
 records.
 
-![Three panels. Top left: wing twist from root to tip, with the built-in shape falling to about
-minus six degrees at the tip and the in-flight shape held near minus one, the air twisting the wing
-back. Top right: lift per metre of span for two designs carrying identical total lift, the
+![Three panels under the heading "At the design condition, the air simulator alone costs 20 % more
+induced drag". Top left: wing twist from root to tip, with the built-in shape falling to about minus
+six degrees at the tip and the in-flight shape held near minus one, the air twisting the wing back.
+Top right: lift per metre of span for two designs carrying identical total lift, the
 aerodynamic-only design carrying its load further outboard. Bottom: a panel headed "Both models pass
 alone. The crossed objective–gradient pairing fails.", listing verdicts from the platform's own
 check-gradients tool.](docs/figures/aeroelastic_hero.png)
@@ -93,8 +94,7 @@ Four comparators were predeclared and scored against all 289 designs: dynamic-pr
 Each threshold has a stated physical motivation rather than a citation behind the number — a
 near-divergence trigger leaving 20 % dynamic-pressure margin, a small-angle deformation trigger, a
 25 % normalized load-redistribution trigger, and the mechanism hypothesis of this study, elastic
-twist reaching geometric twist scale. All four were frozen
-before scoring and none was adjusted afterwards.
+twist reaching geometric twist scale. None was adjusted after scoring.
 
 None of the four discriminates. The best fires on 9 of the 31 bad designs and raises 42 false
 alarms, reaching a Matthews correlation of 0.1035 against a 10.7 % base rate. The comparator taken
@@ -113,7 +113,7 @@ Two L-BFGS-B runs were made from a common start, one driven by each gradient, bo
 | structural mass proxy | 0.4966 | 0.4966 |
 
 Both arms end at the same stiffness bound and the same lift, so the difference is aerodynamic. The
-approximate run converges normally and reports success: as the second row shows, the failure is
+approximate run converges normally and reports success; the failure is
 invisible from inside the component that caused it.
 
 The result is bounded to this flight regime. Re-scoring both designs across speed without
@@ -273,7 +273,8 @@ exactly what changes in your working tree when you run any of this:
 | [`requirements.txt`](requirements.txt) | the pinned direct dependencies |
 
 Every directory carries a README indexing its own contents, and every number in the reports is
-recomputed from a committed record rather than retyped.
+recomputed from a committed record rather than retyped, except the few marked *console; not
+persisted*.
 
 Apache-2.0 · [Tesseract Hackathon 2026](https://pasteurlabs.ai/tesseract-hackathon-2026/)
 (Pasteur Labs) · Track 02, Multi-physics and coupled systems

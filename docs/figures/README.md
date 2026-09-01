@@ -32,5 +32,4 @@ quantities are rendered *into* the images and stated nowhere else in text, so th
   elsewhere, and all three are read from the records above rather than retyped.
 - `aeroelastic_wings.png`, middle panel — built-in twist runs about **+2.8°** at the root to
   **−5.7°** at the tip; in flight the same wing sits near **+2.8°** at the root and about **−1.1°**
-  at the tip. That ~4.6° of elastic wash-in at the tip is the effect the study is about, and the
-  panel draws it without labelling it.
+  at the tip. That ~4.6° of elastic wash-in at the tip is the effect the study is about.

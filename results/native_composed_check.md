@@ -14,7 +14,7 @@ question is whether the platform's own checker can be asked about it at all — 
 it separates a derivative that belongs to that objective from one that does not.
 
 That depends entirely on where the component boundary is drawn. Drawn around each physics module,
-the assembled objective is invisible to the checker. Drawn around the composition, it is not.
+the assembled objective is invisible to the checker.
 
 ## Construction of `coupled.C1`
 
@@ -46,30 +46,35 @@ three declared pairings × three derivative endpoints, 60 sampled indices per en
 | `design` | 0.747 | matched-rigid | passed | passed | passed | 0 / 180 |
 | `design` | 0.747 | **crossed-rigid** | **failed** | **failed** | **failed** | **102 / 180** |
 
-Both providers are correct, and the platform says so. `matched-rigid` — the rigid gradient against
+`matched-rigid` — the rigid gradient against
 the *rigid* objective — passes everywhere. The rigid provider is not a broken gradient; it is the
 exact derivative of a different model. Only the **pairing** fails.
 
 ## What 462 of 540 means
 
 The three crossed invocations sample 540 checks in total, 180 at each operating point, and **462 of
-them are rejected**. The 78 that pass are not noise, and they are all at one point. At `before-a` and
-`inside-a` every one of the 180 crossed checks fails; at `design` 102 of 180 fail.
+them are rejected**. The 78 that pass are all at `design`, where 102 of the 180 crossed checks fail;
+at `before-a` and `inside-a` all 180 fail.
 
 The platform prints the value it rejected. At the committed optimized design:
 
-| design index | rigid gradient, declared | coupled objective, central difference |
-|---|---|---|
-| 0 — root twist | **+2.951** | −1.69e−06 |
-| 1 — mid twist | **−0.844** | +1.13e−06 |
-| 2 — tip twist | **−2.107** | +5.59e−07 |
-| 3 — root stiffness | +0.0435 | +0.0412 |
-| 4 — mid stiffness | +0.0869 | +0.0891 |
-| 5 — tip stiffness | +0.0435 | +0.0435 |
+| design index | rigid gradient, declared | coupled objective, central difference | source |
+|---|---|---|---|
+| 0 — root twist | **+2.951** | −1.69e−06 | record |
+| 1 — mid twist | **−0.844** | +1.13e−06 | record |
+| 2 — tip twist | **−2.107** | +5.59e−07 | record |
+| 3 — root stiffness | +0.0435 | +0.0412 | console; not persisted |
+| 4 — mid stiffness | +0.0869 | +0.0891 | console; not persisted |
+| 5 — tip stiffness | +0.0435 | +0.0435 | console; not persisted |
+
+The driver records only the values the platform **rejected**, so indices 0–2 are in
+`native_composed_check.json` and are re-derived by the checker under the platform's own criterion.
+Indices 3–5 passed, so the platform printed them and the record does not keep them; they are quoted
+from its console output and cannot be re-derived from the committed evidence. What the record does
+establish independently is the count they explain: 102 of 180 at this point rather than 180.
 
 The rigid provider asserts a strong descent direction in twist at a point where the coupled objective
-is **stationary to six decimal places**. Follow it and the optimizer walks away from the optimum with
-full confidence.
+is **stationary to six decimal places**. Following it moves the optimizer away from the optimum.
 
 Three of the six components nevertheless agree. The stiffness sensitivities are dominated by the mass
 term, which is identical in both models, so they land inside the platform's 10 % tolerance and pass.
@@ -94,8 +99,8 @@ Counted, not estimated — every HTTP call the facade made is recorded.
 | invocation | `apply` evaluations | A1 calls | S1 calls | wall |
 |---|---|---|---|---|
 | `design` / matched-coupled | 13 | 15,282 | 15,282 | 74.9 s |
-| `design` / **crossed-rigid** | 13 | 5,580 | 5,580 | 28.6 s |
-| `design` / matched-rigid | 13 | 165 | 165 | 1.7 s |
+| `design` / **crossed-rigid** | 13 | 5,580 | 5,580 | 25.9 s |
+| `design` / matched-rigid | 13 | 165 | 165 | 1.8 s |
 
 Thirteen evaluations of the assembled objective — twelve central-difference perturbations plus the
 base point — cover all six design components on all three derivative endpoints. The component call

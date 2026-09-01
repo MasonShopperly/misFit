@@ -8,12 +8,11 @@ operating point -- 80 m/s, C_L = 0.50, q/q_D = 0.747 -- which leaves the obvious
 does the advantage survive off design?
 
 It does not. Below about 57 m/s the ranking REVERSES and the aerodynamic-only design is the better
-of the two. That is not a defect in the result; it is the result being honest about itself. At low
-dynamic pressure the wing barely deforms, the rigid model is nearly right, and a design tailored
-for a wing that twists is carrying tailoring it does not need. The coupled design wins where the
-coupling matters and loses where it does not, which is exactly what a coupled design should do.
+of the two. At low dynamic pressure the wing barely deforms, the rigid model is nearly right, and a
+design tailored for a wing that twists is carrying tailoring it does not need. The coupled design
+wins where the coupling matters and loses where it does not.
 
-AND THE SAME SWEEP EXPLAINS THE WHOLE PROJECT. This also measures the ANGLE between the two
+THE GRADIENT ANGLE ACROSS SPEED. This also measures the ANGLE between the two
 gradients at each speed. The aerodynamic-only gradient is the q -> 0 limit of the coupled one: at a
 tenth of the divergence pressure the two point the same way to six decimals, and at the design
 condition they are nearly orthogonal. The rigid provider is not approximately right and slowly
@@ -64,7 +63,7 @@ def gradient_agreement(x, v):
 
     Both are exact derivatives -- of different objectives. As q -> 0 the elastic twist vanishes,
     the coupled model becomes the rigid one, and so do their derivatives. This measures where in
-    between the provider stops being usable, and it is the sharpest statement of the whole project:
+    between the provider stops being usable:
     the same provider is right at one operating point and nearly orthogonal at another.
     """
     cdi_ref, mass_ref = refs()

@@ -97,7 +97,7 @@ def desktop_hero(sv, out: Path) -> None:
     fig = plt.figure(figsize=(10.4, 7.4), dpi=130)
     gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.62], hspace=0.34, wspace=0.24,
                           left=0.085, right=0.965, top=0.845, bottom=0.055)
-    fig.suptitle("A flexible wing cannot be designed by the air simulator alone",
+    fig.suptitle("At the design condition, the air simulator alone costs 20 % more induced drag",
                  fontsize=16, color=INK, weight="bold", y=0.972)
     fig.text(0.525, 0.918, "both wings trimmed to the same lift and built with the same structure"
              "  ·  $C_L$ = 0.50 at 80 m/s", ha="center", fontsize=11, color=MUTED)
@@ -118,7 +118,7 @@ def desktop_hero(sv, out: Path) -> None:
     ax.set_xticks([0, 1]); ax.set_xticklabels(["root", "tip"], fontsize=11.5, color=INK)
     ax.set_xlim(-0.03, 1.03)
     ax.set_ylabel("twist  (degrees)", fontsize=11, color=MUTED)
-    ax.set_title("the air rewrites the shape you built", fontsize=12.5, color=INK, pad=8)
+    ax.set_title("built-in twist against twist in flight", fontsize=12.5, color=INK, pad=8)
     ax.tick_params(axis="y", labelsize=10, colors=MUTED)
     despine(ax)
 
@@ -169,8 +169,8 @@ def desktop_hero(sv, out: Path) -> None:
                  weight="bold", va="center")
         ax3.text(0.795, y, order, transform=ax3.transAxes, fontsize=11.5, color=MUTED,
                  va="center")
-    ax3.text(0.045, 0.10, f"Ignore that and the wing costs {drag_excess:.0f}% more drag "
-             f"and scores {worse:.0f}% worse — while its own model reports success.",
+    ax3.text(0.045, 0.10, f"Used anyway, that pairing costs {drag_excess:.0f}% more drag "
+             f"and scores {worse:.0f}% worse, while its own model reports success.",
              transform=ax3.transAxes, fontsize=11.5, color=INK, style="italic")
 
     fig.savefig(out, **SAVE)

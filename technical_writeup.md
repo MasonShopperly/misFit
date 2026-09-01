@@ -7,11 +7,9 @@ Tesseract Hackathon 2026, Track 02 (multi-physics and coupled systems) · Apache
 [repository](README.md) · [reproduction route](docs/reproduce.md)
 
 A wing deforms under the loads it carries, and the deformation changes those loads. Optimising such
-a wing from aerodynamics alone means differentiating a shape that does not deform. The gradient that
-results is not incorrect: it is the exact derivative of the rigid-wing objective, it approximates
-the flexible one well when the wing is stiff or the air is thin, and it costs a fraction of
-converging an aerodynamic and a structural solver against each other. The engineering question is
-how far into the flexible problem it can be carried.
+a wing from aerodynamics alone means differentiating a shape that does not deform. That gradient is
+the exact derivative of the rigid-wing objective and costs a fraction of converging two solvers
+against each other. How far it can be carried into the flexible problem is what this study measures.
 
 This study measures that on one reduced-order wing. Across 289 sampled designs, a step along the
 rigid gradient returns less than 1 % of its own predicted first-order decrease on 31 of them, and on
@@ -19,10 +17,9 @@ rigid gradient returns less than 1 % of its own predicted first-order decrease o
 proximity to the coupled optimum alone produces that inversion; the two together do. Four warning
 signs, predeclared with their thresholds fixed before scoring, were scored against the map and none
 locates the region. A paired optimization driven by the rigid gradient converges normally and
-reports success
-against its own model, ending on a wing 16.2 % worse on the coupled objective. The coupled reference
-it is measured against comes from two solvers written independently and differentiated by different
-means, composed across a Tesseract service boundary.
+reports success against its own model, ending on a wing 16.2 % worse on the coupled objective. The
+coupled reference it is measured against comes from two solvers written independently and
+differentiated by different means, composed across a Tesseract service boundary.
 
 ---
 
@@ -84,13 +81,13 @@ to 9.0e-11 relative. `struct.S1`'s JVP and VJP are derived by hand rather than g
 the dot-product identity to 1.9e-14; they are additionally checked against finite differences and
 against a JAX reference implementation.
 
-The **number of component round trips** is governed by the fixed-point contraction, not by the design
-dimension. The fixed point's observed contraction factor tracks `q/q_D` to four digits, so how many
-round trips the two services need depends on how close the wing is to divergence: 12, 30 and 57 round
-trips at `q/q_D` = 0.099, 0.397 and 0.621. Nothing here isolates the per-call transport cost, so this
-says how many calls the physics demands and not what a call costs. The optimized designs sit at 0.747, above that measured range. The designs
-where the cheap gradient is least trustworthy are therefore also the ones where the accurate
-gradient costs most.
+The **number of component round trips** is governed by the fixed-point contraction, not by the
+design dimension. The fixed point's observed contraction factor tracks `q/q_D` to four digits, so
+how many round trips the two services need depends on how close the wing is to divergence: 12, 30
+and 57 round trips at `q/q_D` = 0.099, 0.397 and 0.621. Nothing here isolates the per-call transport
+cost, so this says how many calls the physics demands and not what a call costs. The optimized
+designs sit at 0.747, above that measured range. The designs where the cheap gradient is least
+trustworthy are therefore also the ones where the accurate gradient costs most.
 
 ## 3. Validity experiment
 
@@ -156,8 +153,8 @@ fitted: 0.80 of divergence pressure is a near-divergence trigger leaving a 20 % 
 margin, 5° is a small-angle deformation trigger past which a linear model of elastic twist stops
 being defensible, 0.25 is a 25 % normalized load-redistribution trigger past which a rigid
 distribution is unrepresentative, and the twist-cancellation threshold of 1.0 is the mechanism
-hypothesis of this study — elastic twist reaching geometric twist scale. None of the four is a numerical threshold established by a
-citation, and none was adjusted after scoring.
+hypothesis of this study — elastic twist reaching geometric twist scale. None of the four is a
+numerical threshold established by a citation, and none was adjusted after scoring.
 
 | indicator | threshold | TP | FP | FN | TN | accuracy | MCC |
 |---|---|---|---|---|---|---|---|
@@ -166,18 +163,18 @@ citation, and none was adjusted after scoring.
 | twist-cancellation ratio | 1.0 | 10 | 181 | 21 | 77 | 0.3010 | −0.2477 |
 | load redistribution | 0.25 | 9 | 61 | 22 | 197 | 0.7128 | +0.0389 |
 
-None of the four discriminates. Each fires; none separates. Matthews correlation is the appropriate
+None of the four discriminates. Matthews correlation is the appropriate
 summary at a 10.7 % positive rate, and the best of the four reaches 0.1035. Accuracy is misleading
 here: the best comparator scores 0.7785 where a constant "never fires" scores 0.893. The indicator
 drawn from this study's own account of the mechanism is the weakest, anti-correlated at −0.2477.
 
-There is a mechanism behind that. All four read operating-point state, while the governing ratio has
-a design-space quantity in its denominator that no operating-point variable can observe, and every
-one of them needs the coupled state whose computation the rigid gradient was supposed to avoid. That
-accounts for these four scores; it does not close the question. Nothing measured here excludes a
-better indicator, or a surrogate fitted to a map like this one. What is measured is that the four
-obvious candidates, declared in advance, do not work on this wing.
-Method and full tables: [`results/aeroelastic_qualification.md`](results/aeroelastic_qualification.md).
+All four read operating-point state, while the governing ratio has a design-space quantity in its
+denominator that no operating-point variable can observe, and every one of them needs the coupled
+state whose computation the rigid gradient was supposed to avoid. That accounts for these four
+scores. Nothing measured here excludes a better indicator, or a surrogate fitted to a map like this
+one. What is measured is that the four obvious candidates, declared in advance, do not work on this
+wing. Method and full tables:
+[`results/aeroelastic_qualification.md`](results/aeroelastic_qualification.md).
 
 ### 4.3 Design consequence
 
@@ -213,7 +210,8 @@ pairing.](docs/figures/aeroelastic_hero.png)
 
 ## 5. Why Tesseract
 
-The two solvers were written independently and get their derivatives by incompatible means.
+`aero.A1` differentiates by JAX autodiff; `struct.S1` has no autodiff framework at all, and its JVP
+and VJP are hand-derived. Neither imports the other, and they share no process and no tape.
 `aero.A1` is JAX and differentiates by autodiff. `struct.S1` is a separate NumPy and SciPy solver
 whose JVP and VJP were derived by hand. Neither imports the other, they share no process and no
 autodiff tape. Making a pair like that into one differentiable workflow normally means porting one

@@ -21,7 +21,7 @@ that can rot, so everything checkable without re-executing is checked here:
     * each recorded rejection is RE-DERIVED under the platform's own criterion
       |a - b| <= atol + rtol|b| from the stored floats, rather than trusted.
 
-SELF-TEST. Twelve planted defects, every one of which must produce at least one problem, or this check
+SELF-TEST. Thirteen planted defects, every one of which must produce at least one problem, or this check
 fails itself.
 """
 from __future__ import annotations
@@ -42,6 +42,12 @@ PAIRINGS = ("matched-coupled", "matched-rigid", "crossed-rigid")
 POINTS = ("before-a", "inside-a", "design")
 # Frozen before the composed component existed.
 FROZEN = {"seed": 20260806, "eps": 1e-4, "rtol": 0.1, "max_evals": 60}
+
+# The wall times the Cost table of results/native_composed_check.md prints, to the precision it
+# prints them at. Held here so the report cannot drift from the record it cites.
+REPORTED_WALL_S = {"design/matched-coupled": 74.9,
+                   "design/crossed-rigid": 25.9,
+                   "design/matched-rigid": 1.8}
 ATOL = 1e-8                      # the platform's np.allclose atol, not configurable from the CLI
 N_DESIGN = 6
 
@@ -92,6 +98,15 @@ def validate(rec: dict, pin: str, opt_x: list[float]) -> list[str]:
         if a1 == 0 or s1 == 0:
             p.append(f"{key}: {a1} aero and {s1} struct calls -- the facade answered without "
                      f"asking a component, so nothing about composition was tested")
+        # The report quotes a wall time per invocation. Nothing used to read this field, so a
+        # retyped wall column could contradict the record and still pass -- which is exactly what
+        # happened. Report and record now have to agree to the printed precision.
+        w = r.get("wall_s")
+        if not isinstance(w, (int, float)) or w <= 0:
+            p.append(f"{key}: wall_s {w!r} is not a positive number")
+        elif key in REPORTED_WALL_S and round(float(w), 1) != REPORTED_WALL_S[key]:
+            p.append(f"{key}: results/native_composed_check.md quotes "
+                     f"{REPORTED_WALL_S[key]} s but the record holds {w} s")
         want_pass = not key.endswith("crossed-rigid")
         if all_pass is not want_pass:
             p.append(f"{key}: {'passed' if all_pass else 'failed'}, but the committed claim is "
@@ -175,6 +190,8 @@ def self_test(rec: dict, pin: str, opt_x: list[float]) -> list[str]:
             lambda r: r["_summary"].pop("facade_vs_monolithic"),
         "facade silently disagrees with the monolithic solve":
             lambda r: r["_summary"]["facade_vs_monolithic"]["design"].update(j_rel=1e-3),
+        "a wall time in the report contradicts the record":
+            lambda r: r["design/crossed-rigid"].update(wall_s=28.6),
     }
     return [f"SELF-TEST: planted defect not caught: {n}" for n, fn in cases.items() if survives(fn)]
 
@@ -201,7 +218,7 @@ def main() -> int:
                 for r in rec.values() if isinstance(r, dict) and "http_calls" in r)
     print(f"OK: composed-Tesseract record consistent -- 3 points x 3 pairings x 3 endpoints, "
           f"{calls} component HTTP calls, every rejection re-derived under the platform's own "
-          f"criterion, 12 planted defects all caught")
+          f"criterion, 13 planted defects all caught")
     return 0
 
 
