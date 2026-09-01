@@ -146,10 +146,9 @@ def desktop_hero(sv, out: Path) -> None:
                                   boxstyle="round,pad=0.012", linewidth=1.2,
                                   edgecolor=GRID, facecolor="#f6f8fa", zorder=0)
     ax3.add_patch(box)
-    ax3.text(0.5, 0.90, "Both simulators are individually correct. Only the pair is wrong.",
+    ax3.text(0.5, 0.90, "Both models pass alone. The crossed objective–gradient pairing fails.",
              transform=ax3.transAxes, fontsize=13.5, color=INK, ha="center", weight="bold")
-    # The verdicts are the PLATFORM's, not ours. This panel used to quote our own Taylor orders,
-    # which was the weaker instrument.
+    # The verdicts are the platform's own, from check-gradients, not this project's.
     plat = json.loads((REC / "platform_checker_ae.json").read_text())
     nat = json.loads((REC / "native_composed_check.json").read_text())
     crossed = [r for k, r in nat.items() if k.endswith("crossed-rigid")]
@@ -198,9 +197,8 @@ def landscape(sv, out: Path, size, dpi, title_fs, big_fs) -> None:
     ax.plot(c["eta"], c["theta_g"] + c["theta_e"], color=COUPLED, lw=2.8)
     ax.plot(c["eta"][k], (c["theta_g"] + c["theta_e"])[k], "o", color=COUPLED, ms=5)
     ax.fill_between(c["eta"], c["theta_g"], c["theta_g"] + c["theta_e"], color=COUPLED, alpha=0.13)
-    # Anchored at MID-SPAN, not at the tip. Both labels used to hang off the terminal point: the
-    # blue curve ran straight through the words "in flight" and "built" collided with the tip tick.
-    # This is the most-shared asset in the package and the defect was in the one panel it has.
+    # Anchored at MID-SPAN, not at the tip: off the terminal point the blue curve runs straight
+    # through the words "in flight", and "built" collides with the tip tick.
     m = len(c["eta"]) // 2
     ax.annotate("built", (c["eta"][m], c["theta_g"][m]), textcoords="offset points",
                 xytext=(0, -20), fontsize=big_fs * 0.52, color=MUTED, ha="center",
@@ -273,8 +271,8 @@ def architecture(out_png: Path) -> None:
             "torsion beam\nadjoint derived by hand", COUPLED, "#ddf4ff")
         box(71, 26, 26, 15, "coupled objective",
             "drag + structural mass\nat fixed trimmed lift", INK, "#f6f8fa")
-        # Three short lines, not two long ones: the second line used to run 60 characters and
-        # overflowed the box's right edge in the rasterised PNG the README embeds.
+        # Three short lines, not two long ones: a 60-character line overflows the box's right edge
+        # in the rasterised PNG the README embeds.
         box(24, 2, 46, 15, "coupled.C1  +  check-gradients",
             "the assembled objective as a third Tesseract,\n"
             "checked by the platform's own tool —\n"

@@ -18,5 +18,6 @@ split — the components are independent implementations, and this directory is 
 reference they are checked against. A component that imported this file could not disagree with it,
 and the disagreement is the measurement.
 
-`model.py` holds the constants a result depends on — `W_MASS`, `W_DIV`, `W_STALL`, `H_FD`. Changing
+`model.py` holds the constants a result depends on — the flight speed `V`, the trim target
+`CL_TARGET`, the drag/mass exchange rate `W_MASS` and the finite-difference step `H_FD`. Changing
 one changes every number this repository reports, which is why nothing else defines them locally.

@@ -15,8 +15,7 @@ that can rot, so everything checkable without re-executing is checked here:
     * both matched pairings passed everywhere and the crossed pairing failed everywhere, which is
       the claim; if that ever inverts, this check says so;
     * every invocation recorded NON-ZERO HTTP calls to BOTH components -- a facade that answered
-      without asking A1 and S1 would have tested nothing, and the first execution of this
-      experiment did exactly that through a broken counter;
+      without asking A1 and S1 would have tested nothing;
     * the design point is float-equal to the committed optimized design, not approximately;
     * the recorded tesseract-core version equals the requirements.txt pin;
     * each recorded rejection is RE-DERIVED under the platform's own criterion

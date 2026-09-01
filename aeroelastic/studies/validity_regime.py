@@ -95,7 +95,7 @@ def segment(x_a, x_b, v):
     The speed sweep cannot separate two explanations of a collapsing cosine: stronger coupling, or
     standing nearer the coupled optimum where the coupled gradient is small and the rigid provider's
     fixed error dominates it. Holding the flight condition fixed and moving the design separates
-    them, and the answer decides what the project is allowed to claim.
+    them, which is the only reason this control exists.
     """
     cdi_ref, mass_ref = refs()
     rows = []

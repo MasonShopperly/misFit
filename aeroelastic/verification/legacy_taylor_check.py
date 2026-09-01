@@ -82,9 +82,9 @@ EPS64 = float(np.finfo(np.float64).eps)
 EXIT_PASS, EXIT_INTERNAL, EXIT_FAIL, EXIT_INCONCLUSIVE = 0, 1, 2, 3
 EXIT_CONNECT, EXIT_MALFORMED, EXIT_USAGE = 4, 5, 6
 
-# The one place the verdict -> exit mapping lives. It used to be a dict literal inside main(), and
-# the test that "checked" it built a second literal from the same three pairs and compared them to
-# each other -- a tautology that could not fail. A test can only check this by importing it.
+# The one place the verdict -> exit mapping lives. A test that rebuilt the same three pairs as a
+# second literal and compared the two would be a tautology that cannot fail; a test can only check
+# this mapping by importing it.
 VERDICT_EXIT = {"PASS": EXIT_PASS, "FAIL": EXIT_FAIL, "INCONCLUSIVE": EXIT_INCONCLUSIVE}
 
 # Connect, then read. A checker with no read timeout waits forever on a service that accepted the
@@ -384,7 +384,7 @@ def main() -> int:
             return EXIT_CONNECT
         # An error STATUS from a service is the service's problem, not ours. tesseract-core
         # surfaces it as a bare RuntimeError("Error <code> from Tesseract: ..."), which matches
-        # none of the name tests below, so a 500 used to be reported as "internal error" and
+        # none of the name tests below. Without this branch a 500 reports as "internal error" and
         # exit 1 -- the checker taking the blame for the component it is checking, and the
         # documented meaning of exit 5 never being reached.
         if isinstance(e, RuntimeError) and re.match(r"Error \d{3} from Tesseract", str(e)):

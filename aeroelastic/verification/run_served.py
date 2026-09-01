@@ -50,7 +50,7 @@ from tesseract_core import Tesseract                                      # noqa
 
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
-from model import W_MASS, _terms, make_objective, refs, V, CL_TARGET      # noqa: E402
+from model import W_MASS, refs, CL_TARGET                                 # noqa: E402
 
 P_AERO, P_STRUCT = 8811, 8812
 RUNTIME = Path(sys.executable).parent / "tesseract-runtime"

@@ -58,7 +58,7 @@ def r_hat_along(xa, xb, n=41):
 
     def mk(mode):
         def j(x):
-            cdi, mass, *_ = _terms(x, mode)
+            cdi, mass, _ = _terms(x, mode)
             return cdi / cdi_ref + W_MASS * mass / mass_ref
         return j
     jc, jr = jax.jit(mk("coupled")), mk("rigid")
@@ -80,8 +80,7 @@ def r_hat_along(xa, xb, n=41):
 
 def main() -> int:
     # BOTH designs come from the SAME served run, so the figure and the headline numbers cannot
-    # disagree. They previously came from different runs -- the in-process matrix and the served
-    # optimization -- and reported different tip washout for "the same" design.
+    # disagree about tip washout for what is nominally the same design.
     sv = json.loads((REC / "served_optimize.json").read_text())
     xa = np.asarray(sv["aero_only"]["x"])
     xb = np.asarray(sv["optimize"]["x"])
@@ -159,7 +158,8 @@ def main() -> int:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, facecolor="white")
-    # Save the figure's derived numbers, so the caption can be checked against this file.
+    # The figure's derived numbers are persisted so every number in a caption is recomputed from
+    # evidence rather than retyped.
     (REC / "wing_figure.json").write_text(json.dumps({
         "rigid": {k: v for k, v in a.items() if not isinstance(v, np.ndarray)},
         "coupled": {k: v for k, v in c.items() if not isinstance(v, np.ndarray)},
@@ -180,9 +180,9 @@ def main() -> int:
           f"q/q_D {a['q_over_qd']:.3f}")
     print(f"  coupled         : CDi {c['cdi']:.6f}  structure {c['mass']:.4f}  "
           f"q/q_D {c['q_over_qd']:.3f}")
-    # Not "Nx lighter": that wording is misleading. Both arms end at the same stiffness bound, so the
-    # mass proxy is identical by construction and the ratio is 1.00. Printing it as a ratio kept
-    # reviving a withdrawn claim in a reproduction command's own stdout.
+    # Both arms end at the same stiffness bound, so the mass proxy is identical by construction and
+    # the ratio is 1.00. It is printed as an identity rather than as a ratio, so this command's own
+    # stdout cannot be read as claiming a mass advantage for either arm.
     print(f"  structure mass proxy: identical to {a['mass'] / c['mass']:.2f}x — both arms end at "
           f"the same stiffness bound, so no mass advantage is claimed for either")
     print(f"  r_hat below eta_1 on {100 * bad.mean():.1f} % of the path; "

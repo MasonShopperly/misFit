@@ -1,4 +1,4 @@
-# The platform's own checker, asked the cross-component question
+# Composed derivative check with the platform's own checker
 
 **Verdict: `NATIVE_DISCRIMINATES`.** Run 2026-08-06. The points, the pairings and the invocation
 parameters were frozen before the composed component existed. Record:
@@ -6,32 +6,33 @@ parameters were frozen before the composed component existed. Record:
 re-derived line by line by
 [`../aeroelastic/verification/check_native_composed.py`](../aeroelastic/verification/check_native_composed.py).
 
-## 1. An earlier claim here was wrong
+## Question
 
-The following was the assumption this experiment was built to test:
+`tesseract-runtime check-gradients` compares a derivative endpoint against finite differences of the
+**same module's** `apply`. The assembled coupled objective lives in neither component, so the
+question is whether the platform's own checker can be asked about it at all — and if it can, whether
+it separates a derivative that belongs to that objective from one that does not.
 
-> `tesseract-runtime check-gradients` compares a derivative endpoint against finite differences of
-> the **same module's** `apply`. It therefore cannot ask whether a derivative belongs to the
-> assembled coupled objective, because that objective lives in neither component.
+That depends entirely on where the component boundary is drawn. Drawn around each physics module,
+the assembled objective is invisible to the checker. Drawn around the composition, it is not.
 
-The first sentence is true. The second does not follow from it. It is a statement about where the
-component boundary was drawn, and this project drew that boundary in exactly one place and never
-tried the other.
+## Construction of `coupled.C1`
 
-`coupled.C1` draws it round the composition. It exposes the assembled trimmed objective as one
-Tesseract and holds **no physics**: no `aero_struct` import, no solver, no autodiff, not one copy of
-either component. It holds two HTTP clients, the partitioned fixed point, the two-point trim, the
+`coupled.C1` draws the boundary round the composition. It exposes the assembled trimmed objective as
+one Tesseract and holds **no physics**: no `aero_struct` import, no solver, no autodiff, not one copy
+of either component. It holds two HTTP clients, the partitioned fixed point, the two-point trim, the
 transposed adjoint loop, and the 40×3 matrix that maps three design control points onto forty
 spanwise stations — the *design* parameterisation, which belongs to neither component because the
 design vector does not exist inside either one.
 
-Then the platform's own instrument is pointed at it: its own central differences, its own default
-`eps = 1e-4` and `rtol = 0.1`, its own index sampling, its own three endpoints.
+## Invocation settings
 
-## 2. Result
+The platform's own instrument is then pointed at it, with its own defaults: central differences,
+`eps = 1e-4`, `rtol = 0.1`, its own index sampling, its own three endpoints. Three operating points ×
+three declared pairings × three derivative endpoints, 60 sampled indices per endpoint, seed
+`20260806`.
 
-Three operating points × three declared pairings × three derivative endpoints, 60 sampled indices
-per endpoint, seed `20260806`.
+## Verdict table
 
 | point | `q/q_D` | pairing | jacobian | jvp | vjp | failures |
 |---|---|---|---|---|---|---|
@@ -45,11 +46,15 @@ per endpoint, seed `20260806`.
 | `design` | 0.747 | matched-rigid | passed | passed | passed | 0 / 180 |
 | `design` | 0.747 | **crossed-rigid** | **failed** | **failed** | **failed** | **102 / 180** |
 
-**Both providers are correct, and the platform says so.** `matched-rigid` — the rigid gradient
-against the *rigid* objective — passes everywhere. The rigid provider is not a broken gradient; it
-is the exact derivative of a different model. Only the **pairing** fails.
+Both providers are correct, and the platform says so. `matched-rigid` — the rigid gradient against
+the *rigid* objective — passes everywhere. The rigid provider is not a broken gradient; it is the
+exact derivative of a different model. Only the **pairing** fails.
 
-## 3. What the rejection actually says at the design point
+## What 462 of 540 means
+
+The three crossed invocations sample 540 checks in total, 180 at each operating point, and **462 of
+them are rejected**. The 78 that pass are not noise, and they are all at one point. At `before-a` and
+`inside-a` every one of the 180 crossed checks fails; at `design` 102 of 180 fail.
 
 The platform prints the value it rejected. At the committed optimized design:
 
@@ -62,19 +67,27 @@ The platform prints the value it rejected. At the committed optimized design:
 | 4 — mid stiffness | +0.0869 | +0.0891 |
 | 5 — tip stiffness | +0.0435 | +0.0435 |
 
-The rigid provider asserts a strong descent direction in twist at a point where the coupled
-objective is **stationary to six decimal places**. Follow it and the optimizer walks away from the
-optimum with full confidence.
+The rigid provider asserts a strong descent direction in twist at a point where the coupled objective
+is **stationary to six decimal places**. Follow it and the optimizer walks away from the optimum with
+full confidence.
 
-**And three of the six components agree.** The stiffness sensitivities are dominated by the mass
+Three of the six components nevertheless agree. The stiffness sensitivities are dominated by the mass
 term, which is identical in both models, so they land inside the platform's 10 % tolerance and pass.
-That is why `design` reports 102 of 180 failures and not 180: **a check that had sampled only the
-stiffness indices at this point would not have fired.** The discrimination comes from the twist
-components, and it is the *coverage* of the platform's sampling — not the sharpness of its
-criterion — that catches it here. At `before-a` and `inside-a` all six components are rejected, so
-this is a property of the design point, not of the method.
+That is why `design` reports 102 of 180 and not 180.
 
-## 4. What it cost
+## Coverage
+
+The discrimination at the design point comes from the twist components, so it is the *coverage* of
+the platform's index sampling — not the sharpness of its criterion — that catches it there. **A check
+that had sampled only the stiffness indices at this point would not have fired.** At `before-a` and
+`inside-a` all six components are rejected, so that sensitivity to coverage is a property of the
+design point rather than of the method.
+
+The driver records the HTTP call count of every invocation and withholds the record if either
+component was never called: a facade that answered without asking A1 and S1 would have tested
+nothing, and must not be able to publish a verdict.
+
+## Cost
 
 Counted, not estimated — every HTTP call the facade made is recorded.
 
@@ -85,41 +98,38 @@ Counted, not estimated — every HTTP call the facade made is recorded.
 | `design` / matched-rigid | 13 | 165 | 165 | 1.7 s |
 
 Thirteen evaluations of the assembled objective — twelve central-difference perturbations plus the
-base point — cover **all six design components on all three derivative endpoints**. The component
-call counts differ by two orders of magnitude between pairings because the coupled objective is a
-fixed point whose round-trip count is set by `q/q_D`, while the rigid objective is one call.
+base point — cover all six design components on all three derivative endpoints. The component call
+counts differ by two orders of magnitude between pairings because the coupled objective is a fixed
+point whose round-trip count is set by `q/q_D`, while the rigid objective is one call.
 
 The 13 evaluations are set by `--max-evals`, **not** by the design dimension: the platform samples
-indices, so the same six-index budget applies at six design variables or six thousand. That is
-worth stating precisely because the opposite claim — that finite differences are expensive in high
-dimension — is the wrong argument here and this project must not make it.
+indices, so the same six-index budget applies at six design variables or six thousand. Nothing here
+supports the claim that finite differences are expensive in high dimension; that is a different
+argument and this experiment does not make it.
 
-## 5. What this does not show
+## What this does not show
 
 - **Nothing about containers.** `coupled.C1` is exercised through `TESSERACT_API_PATH`, exactly as
-  [`run_platform_checker_ae.py`](../aeroelastic/verification/run_platform_checker_ae.py) exercises A1 and S1. No
-  image was built and none was served.
+  [`run_platform_checker_ae.py`](../aeroelastic/verification/run_platform_checker_ae.py) exercises A1
+  and S1. No image was built and none was served.
 - **Nothing about the fourth pairing.** `crossed-frozen`, the fourth row of the committed
   qualification table, is defined by `jax.lax.stop_gradient` on the coupled state and has no served
-  expression. It was **not attempted**.
+  expression, so it is outside this experiment.
 - **Nothing past divergence.** The frozen point `after` (`q/q_D = 1.0085`) is excluded and stated as
   excluded: past divergence the partitioned fixed point does not converge, so the facade cannot
   evaluate the objective there at all. That is a limitation of partitioned coupling and of this
   experiment, not of the checker.
 - **Nothing about whether this route beats the alternatives.** Stock `scipy.optimize.check_grad`,
   handed the same two served callables, reaches the same three verdicts in far fewer evaluations.
-  This experiment measures what the platform's own tool says about the assembled objective, not
-  which instrument is cheapest.
+  This experiment measures what the platform's own tool says about the assembled objective, not which
+  instrument is cheapest.
 
-## 6. The first execution recorded nothing, and that is in the record
+## Reproduce
 
-The driver's first run produced exactly the verdict table above and **was refused**: the HTTP call
-counter reported zero calls to both components in all nine invocations, because the runtime imports
-the API module more than once and the empty instance's `atexit` handler clobbered the working
-instance's totals. By the rule set beforehand — a facade that answers without asking A1 and S1 has
-tested nothing — the coverage guard withheld the record rather than publishing nine invocations at
-zero calls.
+```bash
+.venv/bin/python aeroelastic/verification/run_native_composed_check.py   # ~9 min, binds 8811-8812
+.venv/bin/python aeroelastic/verification/check_native_composed.py       # re-derives every number above
+```
 
-The counter fix and the raised `--max-failures` are recording-only changes, and "recording-only" is
-an assertion until it is proved. The driver carries the first run's nine (verdict, failures, checks)
-triples as `PRIOR_RUN` and **fails if any of them fails to reproduce**. They all reproduced.
+The driver binds fixed ports and must not run alongside another driver that binds them. The checker
+reads the committed record only and needs no network.

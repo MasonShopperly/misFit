@@ -36,8 +36,8 @@ records.
 ![Three panels. Top left: wing twist from root to tip, with the built-in shape falling to about
 minus six degrees at the tip and the in-flight shape held near minus one, the air twisting the wing
 back. Top right: lift per metre of span for two designs carrying identical total lift, the
-aerodynamic-only design carrying its load further outboard. Bottom: a panel headed "Both simulators
-are individually correct. Only the pair is wrong.", listing verdicts from the platform's own
+aerodynamic-only design carrying its load further outboard. Bottom: a panel headed "Both models pass
+alone. The crossed objective–gradient pairing fails.", listing verdicts from the platform's own
 check-gradients tool.](docs/figures/aeroelastic_hero.png)
 
 ## Problem
@@ -91,8 +91,9 @@ loses descent, and passes one at `q/q_D` = 0.49 at the optimized design.
 Four comparators were predeclared and scored against all 289 designs: dynamic-pressure ratio at
 0.80, maximum elastic twist at 5°, twist-cancellation ratio at 1.0, and load redistribution at 0.25.
 Each threshold has a stated physical motivation rather than a citation behind the number — a
-conventional divergence margin, the small-angle limit of a linear twist model, a conventional limit
-on how far a load can move, and the mechanism this study itself proposed. All four were frozen
+near-divergence trigger leaving 20 % dynamic-pressure margin, a small-angle deformation trigger, a
+25 % normalized load-redistribution trigger, and the mechanism hypothesis of this study, elastic
+twist reaching geometric twist scale. All four were frozen
 before scoring and none was adjusted afterwards.
 
 None of the four discriminates. The best fires on 9 of the 31 bad designs and raises 42 false

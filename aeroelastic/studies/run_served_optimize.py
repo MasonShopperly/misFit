@@ -1,14 +1,12 @@
 #!/usr/bin/env python
 # SPDX-License-Identifier: Apache-2.0
-"""The adopted vertical: qualify the provider once, then optimize across the served boundary.
+"""Qualify the provider once, then optimize across the served boundary.
 
 Binds 8811-8812 and must be serialised against any other driver that binds them.
 
-This is the architecture the evidence selects rather than the one first proposed. The baseline
-matrix showed per-iteration arbitration loses to a blind schedule under both premises; the
-qualification study showed the shipped cross-component check separates the pairs perfectly for 24
-forward evaluations. So the check runs ONCE, before the optimizer starts, and the optimizer then
-uses the gradient the check qualified.
+The check runs ONCE, before the optimizer starts, and the optimizer then uses the gradient the check
+qualified. It is not re-checked per iteration: the cross-component check separates the pairs for 24
+forward evaluations, and nothing in this repository measures what continuous re-checking would buy.
 
 THE RIGID PROVIDER IS NOT A CONTRIVANCE HERE -- IT IS THE AERODYNAMIC COMPONENT USED ALONE.
 `aero.A1` is a complete, correct, self-consistent aerodynamic solver with its own derivative
@@ -47,8 +45,7 @@ from aero_struct import RHO, Wing                                         # noqa
 from model import CL_TARGET, V, W_MASS, refs                              # noqa: E402
 from run_served import (                                                  # noqa: E402
     AERO, CALLS, P_AERO, P_STRUCT, STRUCT, assert_ports_free, call,
-    clean_pycache, coupled_adjoint, coupled_forward, served_gradient, start_server,
-    wait_healthy,
+    clean_pycache, coupled_forward, served_gradient, start_server, wait_healthy,
 )
 from legacy_taylor_check import run_check                                 # noqa: E402
 

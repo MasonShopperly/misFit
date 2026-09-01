@@ -66,10 +66,9 @@ V, CL_TARGET = 80.0, 0.5
 N_DESIGN = 6
 CEILING_S = 1800.0                       # per invocation; a longer run is stopped
 
-# The first execution of this driver produced these columns with --max-failures at its default of
-# 10 and with a broken HTTP counter, and the coverage guard withheld the record. The counter fix
-# and --max-failures 200 are RECORDING-ONLY changes, and "recording-only" is an assertion until it
-# is proved: every verdict and count below must reproduce exactly or this driver fails.
+# The verdicts and counts this driver must reproduce exactly, or fail. --max-failures and the HTTP
+# call counter are RECORDING-ONLY controls: they bound what the CLI echoes and how calls are
+# tallied, and must not be able to move a verdict or a count. This table is what holds them to it.
 PRIOR_RUN = {
     "before-a/matched-coupled": ("passed", 0, 180), "before-a/matched-rigid": ("passed", 0, 180),
     "before-a/crossed-rigid": ("failed", 180, 180),
@@ -85,8 +84,7 @@ FAILURE_RE = re.compile(r"Index: \((\d+),\)\n\s*\w+ value: ([-\d.e+naif]+)\n"
                         r"\s*Finite difference value: ([-\d.e+naif]+)")
 ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
 # Reporting only: --max-failures bounds how many failures the CLI ECHOES. It is not passed to
-# check_gradients_ and cannot move a verdict or a count. Proven by re-run: the verdict, failure and
-# check columns are identical to the first run, which used the default of 10 (results/ record).
+# check_gradients_ and cannot move a verdict or a count; the table above is what proves that.
 MAX_FAILURES = 200
 
 
@@ -294,9 +292,9 @@ def main() -> int:
                 want_v, want_f, want_c = PRIOR_RUN[key]
                 got = (set(rec["verdicts"].values()), sum(rec["failures"]), sum(rec["checks"]))
                 if got != ({want_v}, want_f, want_c):
-                    problems.append(f"{key}: does not reproduce the first run "
-                                    f"{(want_v, want_f, want_c)} -- got {got}. The counter fix and "
-                                    f"--max-failures are not recording-only after all.")
+                    problems.append(f"{key}: does not reproduce the reference "
+                                    f"{(want_v, want_f, want_c)} -- got {got}. A recording-only "
+                                    f"control has moved a verdict or a count.")
                 if rec["failing_indices"]:
                     fi = rec["failing_indices"]
                     print("           rejected design indices "

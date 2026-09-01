@@ -84,10 +84,11 @@ to 9.0e-11 relative. `struct.S1`'s JVP and VJP are derived by hand rather than g
 the dot-product identity to 1.9e-14; they are additionally checked against finite differences and
 against a JAX reference implementation.
 
-The cost of the composition is set by the physics rather than by the transport. The fixed point's
-observed contraction factor tracks `q/q_D` to four digits, so the number of round trips between the
-two services depends on how close the wing is to divergence: 12, 30 and 57 round trips at `q/q_D` =
-0.099, 0.397 and 0.621. The optimized designs sit at 0.747, above that measured range. The designs
+The **number of component round trips** is governed by the fixed-point contraction, not by the design
+dimension. The fixed point's observed contraction factor tracks `q/q_D` to four digits, so how many
+round trips the two services need depends on how close the wing is to divergence: 12, 30 and 57 round
+trips at `q/q_D` = 0.099, 0.397 and 0.621. Nothing here isolates the per-call transport cost, so this
+says how many calls the physics demands and not what a call costs. The optimized designs sit at 0.747, above that measured range. The designs
 where the cheap gradient is least trustworthy are therefore also the ones where the accurate
 gradient costs most.
 
@@ -151,10 +152,11 @@ signal. That occurs in the last neighbourhood an optimizer visits
 If the boundary could be recognised from cheap operating-point state, measuring it would not be
 necessary. Four physically motivated indicators were predeclared and their thresholds fixed before
 the map was scored, then evaluated against all 289 designs. The motivations are stated rather than
-fitted: 0.80 of divergence pressure is a conventional flight margin, 5° is where a linear model of
-elastic twist stops being defensible, 0.25 is a conventional limit on how far a load can move before
-a rigid distribution is unrepresentative, and the twist-cancellation threshold of 1.0 came from this
-study's own account of the mechanism. None of the four is a numerical threshold established by a
+fitted: 0.80 of divergence pressure is a near-divergence trigger leaving a 20 % dynamic-pressure
+margin, 5° is a small-angle deformation trigger past which a linear model of elastic twist stops
+being defensible, 0.25 is a 25 % normalized load-redistribution trigger past which a rigid
+distribution is unrepresentative, and the twist-cancellation threshold of 1.0 is the mechanism
+hypothesis of this study — elastic twist reaching geometric twist scale. None of the four is a numerical threshold established by a
 citation, and none was adjusted after scoring.
 
 | indicator | threshold | TP | FP | FN | TN | accuracy | MCC |

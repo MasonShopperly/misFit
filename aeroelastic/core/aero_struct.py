@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Lifting-line aerodynamics coupled to a cantilever torsion beam. Differentiable, float64.
 
-This module is the physics, and holds none of the settings of the runs that use it.
+This module is the physics only. No constant here belongs to an experimental plan; the plan
+constants live in `model.py`.
 
 MODEL, stated so it can be checked rather than believed.
 

@@ -58,11 +58,16 @@ written by [`../aeroelastic/verification/run_served.py`](../aeroelastic/verifica
 
 ## Gradient qualification
 
-Run **in process**, against callables rather than URLs: the coupled objective is not itself a
-served Tesseract, so the four-way comparison is made locally. The **crossed-rigid** row is the one
-that also ran over HTTP, inside the served vertical, where it returned the same FAIL at order 1.00.
-Verdicts, probe counts and the fitted Taylor orders:
-[`aeroelastic_qualification.md`](aeroelastic_qualification.md).
+Each component passes the platform's own gradient check on its own endpoints: `aero.A1` and
+`struct.S1` together return **0 failures over 14,994 checks**
+([`platform_checker_ae.json`](../aeroelastic/records/platform_checker_ae.json)). Passing alone says
+nothing about the pairing, because neither component contains the assembled objective.
+
+The pairing is therefore qualified on the assembled objective, by pointing the same
+`tesseract-runtime check-gradients` at the composed `coupled.C1` Tesseract. The matched pairings pass
+at all three operating points; the crossed pairing — coupled objective, rigid gradient — is rejected
+on **462 of 540 sampled checks**. Verdict table, cost and coverage:
+[`native_composed_check.md`](native_composed_check.md).
 
 **Driven by the aerodynamic component's own gradient, the same served pipeline reaches a different
 wing.** Its own rigid model scores that wing **0.9345** — effectively a tie with the coupled result.
@@ -129,7 +134,8 @@ this report:
 .venv/bin/python scripts/aeroelastic_demo.py --live    # serve, qualify, optimize
 .venv/bin/python aeroelastic/verification/validate.py               # the closed-form checks above
 .venv/bin/python aeroelastic/verification/verify_adjoint.py         # the hand adjoint, three ways
-.venv/bin/python aeroelastic/studies/qualification.py          # the four pairs
+.venv/bin/python aeroelastic/verification/run_native_composed_check.py  # the composed-objective qualification
+.venv/bin/python aeroelastic/studies/qualification.py          # the four predeclared heuristics
 .venv/bin/python aeroelastic/verification/run_served.py             # the served forward and adjoint agreements
 .venv/bin/python aeroelastic/studies/run_served_optimize.py    # the two arms; rewrites aeroelastic/records/served_optimize.json
 .venv/bin/python scripts/make_wing_figure.py       # the 41-point path scan and the figure above

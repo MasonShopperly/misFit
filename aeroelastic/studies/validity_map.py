@@ -56,7 +56,7 @@ STIFFS = np.linspace(0.6, -1.0, 17)        # log GJ ratio, uniform
 def r_hat(x, cdi_ref, mass_ref):
     def mk(mode):
         def j(xx):
-            cdi, mass, *_ = _terms(xx, mode)
+            cdi, mass, _ = _terms(xx, mode)
             return cdi / cdi_ref + W_MASS * mass / mass_ref
         return j
     jf = mk("coupled")
@@ -83,7 +83,8 @@ def sweep():
             r, c = r_hat(x, cdi_ref, mass_ref)
             if r is not None:
                 grid[i, j], cosg[i, j] = r, c
-            qrat[i, j] = float(_terms(jnp.asarray(x), "coupled")[3])
+            _, _, q_ratio = _terms(jnp.asarray(x), "coupled")
+            qrat[i, j] = float(q_ratio)
     return grid, cosg, qrat
 
 

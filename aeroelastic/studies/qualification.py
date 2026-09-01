@@ -5,14 +5,16 @@
 Points and thresholds were frozen BEFORE this ran; they are tabulated in
 results/aeroelastic_qualification.md.
 
-Part 1 drives `verification/legacy_taylor_check.run_check` -- the SHIPPED check, not a reimplementation -- over
-four pairs at six predeclared design points. What differs from the CLI is the transport: the
-aeroelastic objective is not yet a served Tesseract, so the check is given callables rather than
-URLs. The criterion, the sweep and the verdict logic are the shipped ones.
+Part 1 drives `verification/legacy_taylor_check.run_check` over four pairs at six predeclared design
+points, and writes the 24 `part1_checker` rows of the record. It is given callables rather than URLs
+because the aeroelastic objective is not itself a served Tesseract; the criterion, the sweep and the
+verdict logic are unchanged. The submission's own qualification runs the platform's
+`tesseract-runtime check-gradients` against the composed `coupled.C1` Tesseract instead
+(results/native_composed_check.md).
 
 Part 2 scores four predeclared physics comparators against the committed validity map's firing set.
-If one of them discriminates as well as the checker for less, misFit's role narrows and that is
-reported at equal prominence.
+A comparator that discriminated as well for less would make a derivative-level check unnecessary,
+and that is reported at equal prominence either way.
 
     .venv/bin/python aeroelastic/studies/qualification.py
 """
@@ -61,11 +63,11 @@ def design(tip, s):
 def objectives(cdi_ref, mass_ref):
     """The four pairings. Each returns (J, g) callables over the 6-vector design."""
     def coupled(x):
-        cdi, mass, *_ = _terms(x, "coupled")
+        cdi, mass, _ = _terms(x, "coupled")
         return cdi / cdi_ref + W_MASS * mass / mass_ref
 
     def rigid(x):
-        cdi, mass, *_ = _terms(x, "rigid")
+        cdi, mass, _ = _terms(x, "rigid")
         return cdi / cdi_ref + W_MASS * mass / mass_ref
 
     def frozen_def(x):

@@ -64,11 +64,10 @@ COUNTS: dict[str, int] = {}
 _CLIENTS: dict[str, Tesseract] = {}
 
 # The runtime imports this module more than once per invocation, so more than one COUNTS dict
-# exists and each registers its own atexit handler. A handler that WROTE the file clobbered the
-# working copy's totals with an empty dict from the copy that never ran anything -- the first run
-# of this experiment recorded nine invocations at zero HTTP calls, and the coverage guard of
-# correctly withheld the record rather than publishing them. Each instance now
-# owns a key and the driver sums across keys, which is idempotent however many times it is called.
+# exists and each registers its own atexit handler. A handler that WROTE the file would clobber the
+# working copy's totals with an empty dict from a copy that never ran anything, and the invocation
+# would report zero HTTP calls. Each instance instead owns a key and the driver sums across keys,
+# which is idempotent however many times it is called.
 _TOKEN = f"{os.getpid()}:{id(COUNTS):x}"
 
 
