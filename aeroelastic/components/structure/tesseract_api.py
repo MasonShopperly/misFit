@@ -25,18 +25,9 @@ DERIVATIVES.  K is symmetric, which is what makes the adjoint solve reuse the pr
        gj_e = (gj_e_left + gj_e_right)/2,
   where B is the piecewise-linear interpolation from the three control knots onto the nodes.
 """
-import sys
-from pathlib import Path
-
 import numpy as np
 from pydantic import BaseModel
-
-for _root in (Path(__file__).resolve().parent.parent, Path("/app")):
-    if (_root / "aero_struct.py").is_file():
-        sys.path.insert(0, str(_root))
-        break
-
-from tesseract_core.runtime import Array, Differentiable, Float64      # noqa: E402
+from tesseract_core.runtime import Array, Differentiable, Float64
 
 B_SPAN, N_AERO, N_ELEM, GJ_REF = 16.0, 40, 24, 2.0e5
 SEMISPAN = 0.5 * B_SPAN

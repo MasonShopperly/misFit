@@ -20,7 +20,7 @@ declared shapes, not by the draw. No timestamp or duration enters the record.
 COVERAGE. Exactly two components and exactly three endpoints each must be reported, or this writes
 NO record and exits 1 rather than tabulating whatever it happened to find.
 
-    .venv/bin/python aeroelastic/run_platform_checker_ae.py
+    .venv/bin/python aeroelastic/verification/run_platform_checker_ae.py
 """
 from __future__ import annotations
 
@@ -32,18 +32,20 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-RUNTIME = ROOT / ".venv/bin/tesseract-runtime"
+AE = HERE.parent
+ROOT = AE.parent
+COMPONENTS = AE / "components"
+RUNTIME = Path(sys.executable).parent / "tesseract-runtime"
 SEED = 20260806
 ENDPOINTS = ("jacobian", "jacobian_vector_product", "vector_jacobian_product")
 
 # Fixed, declared payloads. Shapes come from each component's InputSchema; the values are an
 # ordinary operating point, not a tuned one.
 CASES = [
-    ("aero.A1", "a1_aero", {
+    ("aero.A1", "aero", {
         "alpha_tot": [0.05 + 0.01 * ((i * 37 % 19) - 9) / 9.0 for i in range(40)],
         "v": 80.0}),
-    ("struct.S1", "s1_structure", {
+    ("struct.S1", "structure", {
         "torque": [50.0 * ((i * 53 % 23) - 11) / 11.0 for i in range(40)],
         "s_ctrl": [-0.2, 0.0, 0.2]}),
 ]
@@ -55,7 +57,7 @@ ANSI = re.compile(r"\x1b\[[0-9;]*[a-zA-Z]")
 
 def run(component: str, payload: dict) -> dict:
     env = dict(os.environ,
-               TESSERACT_API_PATH=str(HERE / component / "tesseract_api.py"),
+               TESSERACT_API_PATH=str(COMPONENTS / component / "tesseract_api.py"),
                TESSERACT_RUNTIME_CHECK_GRADIENTS_SHOW_PROGRESS="0")
     r = subprocess.run([str(RUNTIME), "check-gradients", json.dumps({"inputs": payload}),
                         "--seed", str(SEED)],
@@ -71,7 +73,7 @@ def clean(component: str) -> None:
     """Importing a component's api module leaves a __pycache__ inside its build context, which a
     copytree would carry into an image. A driver that leaves the tree dirty is not finished."""
     import shutil
-    cache = HERE / component / "__pycache__"
+    cache = COMPONENTS / component / "__pycache__"
     if cache.is_dir():
         shutil.rmtree(cache)
 
@@ -83,7 +85,7 @@ def main() -> int:
             res = run(component, payload)
         finally:
             clean(component)
-        out[label] = {"component": f"aeroelastic/{component}",
+        out[label] = {"component": f"aeroelastic/components/{component}",
                       "seed": SEED, "payload": payload, **res}
         if set(res["verdicts"]) != set(ENDPOINTS):
             problems.append(f"{label}: reported {sorted(res['verdicts'])}, expected {list(ENDPOINTS)}")
@@ -111,12 +113,12 @@ def main() -> int:
                        "total_failures": total_f, "total_checks": total_c,
                        "all_passed": all(v == "passed" for r in out.values()
                                          for v in r["verdicts"].values())}
-    (HERE / "platform_checker_ae.json").write_text(json.dumps(out, indent=1) + "\n")
+    (AE / "records" / "platform_checker_ae.json").write_text(json.dumps(out, indent=1) + "\n")
     print(f"\n  the platform's own checker: {total_f} failures / {total_c} checks across "
           f"2 components x {len(ENDPOINTS)} endpoints")
     print("  component-local correctness only. It cannot ask whether either derivative is a")
     print("  derivative of the ASSEMBLED coupled objective -- that objective is in neither module.")
-    print(f"\nwrote {HERE / 'platform_checker_ae.json'}")
+    print(f"\nwrote {AE / 'records' / 'platform_checker_ae.json'}")
     return 0
 
 

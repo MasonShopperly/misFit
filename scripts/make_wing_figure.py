@@ -8,7 +8,7 @@ bottom panel is a gradient-validity flight recorder along the straight path betw
 designs, which is the question worth answering: does the simplified gradient fail somewhere the
 optimizer must actually go?
 
-    .venv/bin/python aeroelastic/make_wing_figure.py
+    .venv/bin/python scripts/make_wing_figure.py
 """
 from __future__ import annotations
 
@@ -18,7 +18,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path.insert(0, str(HERE))
+AE = ROOT / "aeroelastic"
+REC = AE / "records"
+sys.path.insert(0, str(AE / "core"))
 
 import matplotlib                                                         # noqa: E402
 matplotlib.use("Agg")
@@ -80,7 +82,7 @@ def main() -> int:
     # BOTH designs come from the SAME served run, so the figure and the headline numbers cannot
     # disagree. They previously came from different runs -- the in-process matrix and the served
     # optimization -- and reported different tip washout for "the same" design.
-    sv = json.loads((HERE / "served_optimize.json").read_text())
+    sv = json.loads((REC / "served_optimize.json").read_text())
     xa = np.asarray(sv["aero_only"]["x"])
     xb = np.asarray(sv["optimize"]["x"])
     ja_coupled, jb = sv["aero_only"]["J_coupled"], sv["optimize"]["J"]
@@ -158,7 +160,7 @@ def main() -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT, facecolor="white")
     # Save the figure's derived numbers, so the caption can be checked against this file.
-    (HERE / "wing_figure.json").write_text(json.dumps({
+    (REC / "wing_figure.json").write_text(json.dumps({
         "rigid": {k: v for k, v in a.items() if not isinstance(v, np.ndarray)},
         "coupled": {k: v for k, v in c.items() if not isinstance(v, np.ndarray)},
         "structure_ratio": a["mass"] / c["mass"],
@@ -173,6 +175,7 @@ def main() -> int:
         "eta_1": ETA_1,
     }, indent=1) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}  ({OUT.stat().st_size / 1024:.0f} KB)")
+    print(f"wrote {(REC / 'wing_figure.json').relative_to(ROOT)}")
     print(f"  aerodynamic-only: CDi {a['cdi']:.6f}  structure {a['mass']:.4f}  "
           f"q/q_D {a['q_over_qd']:.3f}")
     print(f"  coupled         : CDi {c['cdi']:.6f}  structure {c['mass']:.4f}  "

@@ -18,9 +18,9 @@ design with, the two controls that isolate it, and the four predeclared comparat
 predict it.
 
 ```bash
-.venv/bin/python aeroelastic/validity_map.py      # the 289-design sweep, ~13 min
-.venv/bin/python aeroelastic/validity_regime.py   # the boundary and its two controls
-.venv/bin/python aeroelastic/qualification.py     # the four predeclared comparators
+.venv/bin/python aeroelastic/studies/validity_map.py      # the 289-design sweep, ~13 min
+.venv/bin/python aeroelastic/studies/validity_regime.py   # the boundary and its two controls
+.venv/bin/python aeroelastic/studies/qualification.py     # the four predeclared comparators
 ```
 
 `validity_map.py` is the sweep behind the headline counts: 289 designs on a 17×17 grid of tip twist
@@ -30,8 +30,12 @@ the rigid descent direction. It prints the map and the summary and **writes noth
 and compare:
 
 ```bash
-.venv/bin/python aeroelastic/validity_map.py --out /tmp/validity_map.json
+.venv/bin/python aeroelastic/studies/validity_map.py --out /tmp/validity_map.json
+.venv/bin/python aeroelastic/studies/validity_map.py --out aeroelastic/records/validity_map.json
 ```
+
+The second form is the only way the committed record is rewritten, which is why it is spelled out
+rather than left as a default.
 
 Re-run on the machine of record, all 289 firing classifications and both counts came back
 identical. The `r̂` cells are ratios of central differences and move in the 8th significant figure —
@@ -85,12 +89,12 @@ against planted cases in about a second, without serving anything.
 ## The composition, checked
 
 ```bash
-.venv/bin/python aeroelastic/validate.py                   # closed-form checks
-.venv/bin/python aeroelastic/verify_adjoint.py             # the hand adjoint, three ways
-.venv/bin/python aeroelastic/run_platform_checker_ae.py    # check-gradients on each component alone
-.venv/bin/python aeroelastic/run_served.py                 # the served vertical, forward and back
-.venv/bin/python aeroelastic/run_native_composed_check.py  # coupled.C1 + check-gradients
-.venv/bin/python scripts/check_native_composed.py          # verify the committed record
+.venv/bin/python aeroelastic/verification/validate.py                   # closed-form checks
+.venv/bin/python aeroelastic/verification/verify_adjoint.py             # the hand adjoint, three ways
+.venv/bin/python aeroelastic/verification/run_platform_checker_ae.py    # check-gradients on each component alone
+.venv/bin/python aeroelastic/verification/run_served.py                 # the served vertical, forward and back
+.venv/bin/python aeroelastic/verification/run_native_composed_check.py  # coupled.C1 + check-gradients
+.venv/bin/python aeroelastic/verification/check_native_composed.py          # verify the committed record
 ```
 
 `verify_adjoint.py` checks `struct.S1`'s hand-derived adjoint against the dot-product identity,
@@ -106,9 +110,9 @@ needs no ports and takes under a second.
 ## Regenerate what is published
 
 ```bash
-.venv/bin/python aeroelastic/run_served_optimize.py   # rewrites served_optimize.json
+.venv/bin/python aeroelastic/studies/run_served_optimize.py   # rewrites aeroelastic/records/served_optimize.json
 .venv/bin/python scripts/make_media.py                # every figure but the wing panel
-.venv/bin/python aeroelastic/make_wing_figure.py      # docs/figures/aeroelastic_wings.png
+.venv/bin/python scripts/make_wing_figure.py      # docs/figures/aeroelastic_wings.png
 ```
 
 `run_served_optimize.py` binds ports 8811 and 8812 and takes several minutes. The figure generators
@@ -123,7 +127,7 @@ respectively, by one intensity level. `aeroelastic_morph.gif` is different in ki
 re-derived on each render, and a sub-level change in the raster can move a pixel to a palette entry
 far away in intensity. No plotted quantity moves in any of the three. The other two
 (`validity_regime.png` and `architecture.png`) come back byte-identical, and `make_wing_figure.py`
-also rewrites `wing_figure.json` in the last digits of seven numeric fields.
+also rewrites `aeroelastic/records/wing_figure.json` in the last digits of seven numeric fields.
 
 The rendering itself is deterministic: three consecutive runs on one machine produced byte-identical
 output on every surface. What differs is the environment, so these three files will differ on your
@@ -131,24 +135,30 @@ machine and match on the one they were rendered on.
 
 ## Running the reproduction changes your clone, and that is expected
 
-The measurement scripts rewrite the record they own. After running the set above, `git status` shows
-four modified files, and `git diff` is not empty. That is not a failure — it is float64 arithmetic
+The measurement scripts rewrite the record they own. After running the measurement and
+verification scripts, `studies/sweep_speed.py` included, `git status` shows five modified records,
+and `git diff` is not empty. That is not a failure — it is float64 arithmetic
 not landing on the same bits twice. Measured on a fresh clone against the committed records:
 
 | record | differing fields | worst relative difference |
 |---|---|---|
-| `qualification.json` | 1,167 of them numeric | 7.1e-03, on a fitted Taylor slope |
-| `validity_regime.json` | 557 | 1.5e-11 |
-| `speed_sweep.json` | 82 | 1.5e-11 |
-| `validation.json` | 4 | 1.4e-14 |
+| `records/qualification.json` | 1,167 of them numeric | 7.1e-03, on a fitted Taylor slope |
+| `records/validity_regime.json` | 557 | 1.5e-11 |
+| `records/speed_sweep.json` | 82 | 1.5e-11 |
+| `records/validation.json` | 4 | 1.4e-14 |
+| `records/served_verification.json` | 14 | 1.8e-02, on a residual near 1e-12 |
 
-**Across all four: zero non-numeric changes and zero key-set changes.** Every verdict, count,
+**Across all five: zero non-numeric changes and zero key-set changes.** Every verdict, count,
 classification and label is identical. The 7.1e-03 outlier is worth understanding rather than
 waving away: those fields are least-squares *fitted convergence orders* over finite-difference
 remainders near machine precision, where cancellation dominates. They move in the third decimal —
 1.9642 against 1.9782 — around an expected value of 2 and against a PASS threshold of 1.7, so they
 are nowhere near changing a verdict. Every headline number, including the 289-design counts and the
 four comparators' confusion matrices, reproduces exactly.
+
+`records/platform_checker_ae.json` is the sixth record a run rewrites, and it is the one record that
+rewrites *identically*: its checker is seeded and its counts come from the declared shapes, so
+re-running `run_platform_checker_ae.py` reproduces the committed file byte-for-byte.
 
 `git checkout -- .` restores the committed records if you want a clean tree back.
 
@@ -165,8 +175,12 @@ Every directory carries a README indexing its own contents.
 
 | path | what it is |
 |---|---|
-| [`aeroelastic/`](../aeroelastic/README.md) | the three Tesseracts, the shared physics and objective, the experiment drivers and their records |
-| [`scripts/`](../scripts/README.md) | the demo, the record verifier, the figure generator, and the retired Taylor-ladder check two records were produced with |
+| [`aeroelastic/core/`](../aeroelastic/core/README.md) | the monolithic reference model and the objective every experiment is scored on; the components do not import it |
+| [`aeroelastic/components/`](../aeroelastic/components/README.md) | the three Tesseracts: `aero.A1`, `struct.S1`, `coupled.C1` |
+| [`aeroelastic/studies/`](../aeroelastic/studies/README.md) | the experiments that produce the reported science |
+| [`aeroelastic/verification/`](../aeroelastic/verification/README.md) | the checks, the record verifier, and the Taylor-ladder library two committed records were produced with |
+| [`aeroelastic/records/`](../aeroelastic/records/README.md) | the ten committed records, and only those |
+| [`scripts/`](../scripts/README.md) | the demo and the two figure generators |
 | [`results/`](../results/README.md) | one report per result, each stating what it does not show |
 | [`docs/figures/`](figures/README.md) | the five published figures, with the record and generator behind each |
 | `docs/misfit-demo.mp4` | the demo video, 4:05, silent |

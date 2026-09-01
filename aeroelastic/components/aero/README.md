@@ -18,11 +18,12 @@ state alone.
 | file | what it is |
 |---|---|
 | [`tesseract_api.py`](tesseract_api.py) | the component: schemas, `apply`, and the derivative endpoints |
-| [`tesseract_config.yaml`](tesseract_config.yaml) | build metadata; copies `../aero_struct.py` in as `package_data` |
+| [`tesseract_config.yaml`](tesseract_config.yaml) | build metadata; no `package_data` — the aerodynamics is implemented here, not imported |
 | [`tesseract_requirements.txt`](tesseract_requirements.txt) | this component's own dependencies |
 
-This directory is the build context for `tesseract build aeroelastic/a1_aero`, which is why it holds
-nothing else. Served on port 8811 by the drivers one level up.
+This directory is the build context for `tesseract build aeroelastic/components/aero`, which is why it holds
+nothing else. Served on port 8811 by the drivers in [`studies/`](../../studies/README.md) and
+[`verification/`](../../verification/README.md).
 
 Where the composition is explained:
-[`technical_writeup.md` §5](../../technical_writeup.md#5-why-tesseract).
+[`technical_writeup.md` §5](../../../technical_writeup.md#5-why-tesseract).

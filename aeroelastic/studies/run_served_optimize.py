@@ -16,8 +16,8 @@ endpoints. Ask it for a gradient and you get the exact derivative of the rigid-w
 only thing wrong with it is that the aircraft is not rigid, and no endpoint on A1 can tell you that.
 The cross-component check can, from forward evaluations of the coupled objective alone.
 
-    .venv/bin/python aeroelastic/run_served_optimize.py
-    .venv/bin/python aeroelastic/run_served_optimize.py --out /tmp/live.json
+    .venv/bin/python aeroelastic/studies/run_served_optimize.py
+    .venv/bin/python aeroelastic/studies/run_served_optimize.py --out /tmp/live.json
 
 `--out` exists so a demonstration re-run does not have to overwrite the evidence it is meant to
 reproduce. The default is unchanged and still writes served_optimize.json, which is how the
@@ -32,9 +32,10 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROOT))
+COMPONENTS = HERE.parent / "components"
+REC = HERE.parent / "records"
+sys.path.insert(0, str(HERE.parent / "core"))
+sys.path.insert(0, str(HERE.parent / "verification"))
 
 import jax                                                                # noqa: E402
 import jax.numpy as jnp                                                   # noqa: E402
@@ -49,7 +50,7 @@ from run_served import (                                                  # noqa
     clean_pycache, coupled_adjoint, coupled_forward, served_gradient, start_server,
     wait_healthy,
 )
-from scripts.misfit_check import run_check                                # noqa: E402
+from legacy_taylor_check import run_check                                 # noqa: E402
 
 W = Wing()
 S_FLOOR, S_CEIL = -0.7, 1.0
@@ -96,15 +97,15 @@ def rigid_objective_and_gradient(x, cdi_ref, mass_ref):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(HERE / "served_optimize.json"),
+    ap.add_argument("--out", default=str(REC / "served_optimize.json"),
                     help="where to write the record; defaults to the committed path")
     dest = Path(ap.parse_args().out)
     assert_ports_free([P_AERO, P_STRUCT])
     procs = []
     out = {}
     try:
-        procs.append(start_server(HERE / "a1_aero" / "tesseract_api.py", P_AERO))
-        procs.append(start_server(HERE / "s1_structure" / "tesseract_api.py", P_STRUCT))
+        procs.append(start_server(COMPONENTS / "aero" / "tesseract_api.py", P_AERO))
+        procs.append(start_server(COMPONENTS / "structure" / "tesseract_api.py", P_STRUCT))
         wait_healthy(AERO)
         wait_healthy(STRUCT)
         cdi_ref, mass_ref = refs()
@@ -246,8 +247,8 @@ def main() -> int:
                 p.wait(timeout=10)
             except Exception:
                 p.kill()
-        for _api in (HERE / "a1_aero" / "tesseract_api.py",
-                     HERE / "s1_structure" / "tesseract_api.py"):
+        for _api in (COMPONENTS / "aero" / "tesseract_api.py",
+                     COMPONENTS / "structure" / "tesseract_api.py"):
             clean_pycache(_api)
     return 0
 

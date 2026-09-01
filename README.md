@@ -205,13 +205,13 @@ uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python scripts/aeroelastic_demo.py
 
 # the 289-design sweep behind the 31 and the 30; prints the map, writes only with --out
-.venv/bin/python aeroelastic/validity_map.py
+.venv/bin/python aeroelastic/studies/validity_map.py
 
 # the boundary and its two controls, in process, a few minutes
-.venv/bin/python aeroelastic/validity_regime.py
+.venv/bin/python aeroelastic/studies/validity_regime.py
 
 # the four predeclared comparators against 289 designs
-.venv/bin/python aeroelastic/qualification.py
+.venv/bin/python aeroelastic/studies/qualification.py
 
 # serve both components, qualify the pairing, re-optimize, and compare against the record
 .venv/bin/python scripts/aeroelastic_demo.py --live
@@ -266,8 +266,8 @@ exactly what changes in your working tree when you run any of this:
 |---|---|
 | [`technical_writeup.md`](technical_writeup.md) | the submission document: model, mathematics, experiment design, full results, limitations and sources |
 | [`results/`](results/README.md) | the four evidence reports, one per result, each stating what it does not show |
-| [`aeroelastic/`](aeroelastic/README.md) | the three Tesseracts, the shared model, every experiment driver and its record |
-| [`scripts/`](scripts/README.md) | the demo, the record verifier and the figure generator |
+| [`aeroelastic/`](aeroelastic/README.md) | the wing, in five directories: [`core/`](aeroelastic/core/README.md) the monolithic reference model, [`components/`](aeroelastic/components/README.md) the three Tesseracts, [`studies/`](aeroelastic/studies/README.md) the experiments, [`verification/`](aeroelastic/verification/README.md) the checks, [`records/`](aeroelastic/records/README.md) the committed evidence |
+| [`scripts/`](scripts/README.md) | the demo and the two figure generators — what you run to see something |
 | [`docs/`](docs/README.md) | the [reproduction route](docs/reproduce.md), the [figures](docs/figures/README.md) and the demo video |
 | [`requirements.txt`](requirements.txt) | the pinned direct dependencies |
 

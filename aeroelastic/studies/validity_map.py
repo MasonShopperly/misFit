@@ -26,8 +26,8 @@ file, as is ETA_1.
 The directional derivative is a central difference with H_FD from `model.py`, so each cell costs
 two coupled objective applies plus two reverse-mode gradients.
 
-    .venv/bin/python aeroelastic/validity_map.py
-    .venv/bin/python aeroelastic/validity_map.py --out /tmp/validity_map.json
+    .venv/bin/python aeroelastic/studies/validity_map.py
+    .venv/bin/python aeroelastic/studies/validity_map.py --out /tmp/validity_map.json
 
 Without `--out` nothing is written, so the committed record is only overwritten when it is named
 explicitly.
@@ -40,8 +40,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE.parent / "core"))
 
 import jax                                                                # noqa: E402
 import jax.numpy as jnp                                                   # noqa: E402

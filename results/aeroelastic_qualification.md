@@ -43,7 +43,7 @@ nothing local to either one can detect it; the crossed pairings are the only row
 ## Step usefulness is a different question
 
 `crossed-rigid` FAILS at every point, including the two where the
-[validity map](../aeroelastic/validity_map.json) shows the rigid gradient is still
+[validity map](../aeroelastic/records/validity_map.json) shows the rigid gradient is still
 a good descent direction (r̂ ≈ 1.73).
 
 That is not a contradiction. The two tests ask different things:
@@ -78,7 +78,7 @@ to fit an outcome, not that the literature nominated these values.
 
 Each is evaluated on the same 289-design grid as the committed validity map and scored against that
 map's firing set as ground truth. The map is produced by
-[`validity_map.py`](../aeroelastic/validity_map.py); a re-run reproduces all 289
+[`validity_map.py`](../aeroelastic/studies/validity_map.py); a re-run reproduces all 289
 classifications and both counts.
 
 | comparator | threshold | TP | FP | FN | TN | accuracy | needs |
@@ -116,6 +116,6 @@ excludes it. The result is that four obvious candidates, chosen in advance, do n
 ## Reproduce
 
 ```bash
-.venv/bin/python aeroelastic/validity_map.py    # the firing set, ~13 min
-.venv/bin/python aeroelastic/qualification.py   # ~4 min
+.venv/bin/python aeroelastic/studies/validity_map.py    # the firing set, ~13 min
+.venv/bin/python aeroelastic/studies/qualification.py   # ~4 min
 ```

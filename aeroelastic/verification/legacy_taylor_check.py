@@ -21,7 +21,7 @@ mixed orders, and no verdict is issued rather than a wrong one. None of the thre
 proof of global gradient correctness -- the test sees finitely many directions at one
 point, and it loses power near a stationary point.
 
-    .venv/bin/python scripts/misfit_check.py OBJECTIVE_URL GRADIENT_URL \\
+    .venv/bin/python aeroelastic/verification/legacy_taylor_check.py OBJECTIVE_URL GRADIENT_URL \\
         --point '[-3.0, -3.4, ...]' [--direction gradient|diagonal|'[...]']... \\
         [--json out.json]
 
@@ -48,7 +48,8 @@ with an h-ladder attached, and `scipy.optimize.check_grad` answers the same ques
 evaluations. The submission qualifies through the platform's own `tesseract-runtime
 check-gradients`, run against the composed Tesseract `coupled.C1`
 (`results/native_composed_check.md`). This file ships for one reason: two committed records --
-`aeroelastic/served_optimize.json` step 1 and Part 1 of `aeroelastic/qualification.json` -- were
+`aeroelastic/records/served_optimize.json` step 1 and Part 1 of
+`aeroelastic/records/qualification.json` -- were
 produced by it, and reproducing them requires it unchanged.
 """
 from __future__ import annotations
@@ -62,8 +63,9 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+HERE = Path(__file__).resolve().parent
+AE = HERE.parent
+ROOT = AE.parent
 
 # Frozen before the qualification records were produced, and not touched since. h0 is in design
 # space; five rungs at h0/2^j; a rung is unusable when its remainder is inside the float64 floor;

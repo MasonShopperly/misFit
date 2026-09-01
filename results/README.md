@@ -8,10 +8,10 @@ does not show.
 
 | question | report | record |
 |---|---|---|
-| Where does the cheap rigid gradient stop being a safe basis for design, and what sets that boundary? | [`validity_regime.md`](validity_regime.md) | [`validity_regime.json`](../aeroelastic/validity_regime.json) |
-| Can a cheap operating-point heuristic predict that boundary? | [`aeroelastic_qualification.md`](aeroelastic_qualification.md) | [`qualification.json`](../aeroelastic/qualification.json) |
-| What does using the cheap gradient cost on the actual design problem? | [`aeroelastic_wing.md`](aeroelastic_wing.md) | [`served_optimize.json`](../aeroelastic/served_optimize.json) |
-| Can the platform's own checker be asked about the *assembled* objective? | [`native_composed_check.md`](native_composed_check.md) | [`native_composed_check.json`](../aeroelastic/native_composed_check.json) |
+| Where does the cheap rigid gradient stop being a safe basis for design, and what sets that boundary? | [`validity_regime.md`](validity_regime.md) | [`validity_regime.json`](../aeroelastic/records/validity_regime.json) |
+| Can a cheap operating-point heuristic predict that boundary? | [`aeroelastic_qualification.md`](aeroelastic_qualification.md) | [`qualification.json`](../aeroelastic/records/qualification.json) |
+| What does using the cheap gradient cost on the actual design problem? | [`aeroelastic_wing.md`](aeroelastic_wing.md) | [`served_optimize.json`](../aeroelastic/records/served_optimize.json) |
+| Can the platform's own checker be asked about the *assembled* objective? | [`native_composed_check.md`](native_composed_check.md) | [`native_composed_check.json`](../aeroelastic/records/native_composed_check.json) |
 
 The headline is the first: 31 of 289 designs fail the step criterion, 30 of them uphill, and the
 inversion needs both strong coupling and proximity to the coupled optimum rather than either alone.

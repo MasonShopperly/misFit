@@ -13,9 +13,6 @@ The Fourier form is Glauert's monoplane equation,
 
 collocated at N cosine stations on the semispan, odd harmonics only for a symmetric wing.
 """
-import sys
-from pathlib import Path
-
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -26,11 +23,6 @@ from pydantic import BaseModel
 # coupled gradient agrees with the monolithic one to 4e-04 rather than to machine precision. Both
 # look like "close enough" until the residual is plotted against iteration count.
 jax.config.update("jax_enable_x64", True)
-
-for _root in (Path(__file__).resolve().parent.parent, Path("/app")):
-    if (_root / "aero_struct.py").is_file():
-        sys.path.insert(0, str(_root))
-        break
 
 from tesseract_core.runtime import Array, Differentiable, Float64      # noqa: E402
 from tesseract_core.runtime.jax_recipes import (                       # noqa: E402

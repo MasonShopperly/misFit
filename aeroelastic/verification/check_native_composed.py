@@ -5,7 +5,7 @@
 WHY THIS EXISTS. The submission's active qualification route is now the platform's own
 `tesseract-runtime check-gradients`, run against `coupled.C1` -- the facade that exposes the
 assembled aeroelastic objective as one Tesseract. Every published claim about that route quotes
-`aeroelastic/native_composed_check.json`, written by a driver that binds ports
+`aeroelastic/records/native_composed_check.json`, written by a driver that binds ports
 and is deliberately never auto-run. A record nobody re-derives is a record
 that can rot, so everything checkable without re-executing is checked here:
 
@@ -33,9 +33,11 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-REC = ROOT / "aeroelastic/native_composed_check.json"
-OPT = ROOT / "aeroelastic/served_optimize.json"
+HERE = Path(__file__).resolve().parent
+AE = HERE.parent
+ROOT = AE.parent
+REC = AE / "records" / "native_composed_check.json"
+OPT = AE / "records" / "served_optimize.json"
 ENDPOINTS = ("jacobian", "jacobian_vector_product", "vector_jacobian_product")
 PAIRINGS = ("matched-coupled", "matched-rigid", "crossed-rigid")
 POINTS = ("before-a", "inside-a", "design")

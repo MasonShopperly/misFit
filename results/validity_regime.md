@@ -1,8 +1,8 @@
 # Where a locally correct derivative stops being useful, and what actually causes it
 
 Run 2026-08-06. Record:
-[`../aeroelastic/validity_regime.json`](../aeroelastic/validity_regime.json).
-Driver: [`../aeroelastic/validity_regime.py`](../aeroelastic/validity_regime.py).
+[`../aeroelastic/records/validity_regime.json`](../aeroelastic/records/validity_regime.json).
+Driver: [`../aeroelastic/studies/validity_regime.py`](../aeroelastic/studies/validity_regime.py).
 Descriptive — no criterion, nothing passes or fails. The two step lengths were fixed in the driver
 before any row was read.
 

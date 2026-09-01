@@ -23,7 +23,7 @@ belongs to a declared objective AT a declared operating point rather than to "th
 Nothing here is re-optimized. Both design vectors are read from the committed record and re-trimmed
 to the same C_L at each speed, so the only thing that varies is the operating point.
 
-    .venv/bin/python aeroelastic/sweep_speed.py
+    .venv/bin/python aeroelastic/studies/sweep_speed.py
 """
 from __future__ import annotations
 
@@ -32,7 +32,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+REC = HERE.parent / "records"
+sys.path.insert(0, str(HERE.parent / "core"))
 
 import jax                                                                # noqa: E402
 import jax.numpy as jnp                                                   # noqa: E402
@@ -76,7 +77,7 @@ def gradient_agreement(x, v):
 
 
 def main() -> int:
-    sv = json.loads((HERE / "served_optimize.json").read_text())
+    sv = json.loads((REC / "served_optimize.json").read_text())
     xc = np.asarray(sv["optimize"]["x"])
     xa = np.asarray(sv["aero_only"]["x"])
 
@@ -122,8 +123,8 @@ def main() -> int:
            "grad_cos_at_design": design["grad_cos_rigid_vs_coupled"],
            "grad_cos_at_low_q": low["grad_cos_rigid_vs_coupled"],
            "note": "both committed designs re-trimmed at each speed; nothing re-optimized"}
-    (HERE / "speed_sweep.json").write_text(json.dumps(out, indent=1) + "\n")
-    print(f"\nwrote {HERE / 'speed_sweep.json'}")
+    (REC / "speed_sweep.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(f"\nwrote {REC / 'speed_sweep.json'}")
     return 0
 
 

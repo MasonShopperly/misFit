@@ -19,12 +19,12 @@ Every quantity with physics in it arrives over a socket.
 that same component's `apply`, so pointed at A1 or S1 it can only ask a component-local question.
 Drawing the component boundary around the composition instead lets the platform's own tool be asked
 whether a derivative belongs to the *assembled* objective. That experiment is
-[`results/native_composed_check.md`](../../results/native_composed_check.md).
+[`results/native_composed_check.md`](../../../results/native_composed_check.md).
 
 | file | what it is |
 |---|---|
 | [`tesseract_api.py`](tesseract_api.py) | the facade, the fixed point, the trim and the transposed loop |
-| [`tesseract_config.yaml`](tesseract_config.yaml) | build metadata; no `package_data`, because a composition that carried copies of the model would be a third implementation |
+| [`tesseract_config.yaml`](tesseract_config.yaml) | build metadata; no `package_data`, and — unlike A1 and S1 — no physics either |
 | [`tesseract_requirements.txt`](tesseract_requirements.txt) | this component's own dependencies |
 
 **It binds no port.** It is loaded in process through `TESSERACT_API_PATH`, exactly as the

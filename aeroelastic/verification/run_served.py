@@ -23,7 +23,7 @@ route that avoids the other component. A1 never learns that a structure exists; 
 what a lift coefficient is. That is the property the composition claim rests on, and it is checked
 here against the monolithic in-process gradient rather than asserted.
 
-    .venv/bin/python aeroelastic/run_served.py
+    .venv/bin/python aeroelastic/verification/run_served.py
 """
 from __future__ import annotations
 
@@ -39,8 +39,9 @@ from pathlib import Path
 
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-sys.path.insert(0, str(HERE))
+AE = HERE.parent
+COMPONENTS = AE / "components"
+sys.path.insert(0, str(AE / "core"))
 
 import jax                                                                # noqa: E402
 import jax.numpy as jnp                                                   # noqa: E402
@@ -52,8 +53,8 @@ from aero_struct import RHO, Wing                                         # noqa
 from model import W_MASS, _terms, make_objective, refs, V, CL_TARGET      # noqa: E402
 
 P_AERO, P_STRUCT = 8811, 8812
-VENV_BIN = ROOT / ".venv" / "bin"
-RESULTS = HERE / "served"
+RUNTIME = Path(sys.executable).parent / "tesseract-runtime"
+RESULTS = AE / "served"
 W = Wing()
 FP_TOL, FP_MAX = 1e-13, 400
 
@@ -71,7 +72,7 @@ def start_server(api: Path, port: int):
     RESULTS.mkdir(parents=True, exist_ok=True)
     log = open(RESULTS / f"serve_{port}.log", "w")
     return subprocess.Popen(
-        [str(VENV_BIN / "tesseract-runtime"), "serve", "--host", "127.0.0.1", "--port", str(port)],
+        [str(RUNTIME), "serve", "--host", "127.0.0.1", "--port", str(port)],
         env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
         cwd=tempfile.mkdtemp(prefix=f"ae{port}_"))
 
@@ -209,8 +210,8 @@ def main() -> int:
     RESULTS.mkdir(parents=True, exist_ok=True)
     procs = []
     try:
-        procs.append(start_server(HERE / "a1_aero" / "tesseract_api.py", P_AERO))
-        procs.append(start_server(HERE / "s1_structure" / "tesseract_api.py", P_STRUCT))
+        procs.append(start_server(COMPONENTS / "aero" / "tesseract_api.py", P_AERO))
+        procs.append(start_server(COMPONENTS / "structure" / "tesseract_api.py", P_STRUCT))
         wait_healthy(AERO)
         wait_healthy(STRUCT)
         print(f"aero.A1 on {P_AERO} (JAX autodiff)   struct.S1 on {P_STRUCT} (hand adjoint)\n")
@@ -256,9 +257,9 @@ def main() -> int:
         print("\nENDPOINT INVENTORY -- what each component was actually asked for")
         for k in sorted(CALLS.n):
             print(f"  {k:<40s} {CALLS.n[k]:>6d}")
-        (HERE / "served_verification.json").write_text(json.dumps(
+        (AE / "records" / "served_verification.json").write_text(json.dumps(
             {"forward": fwd_rows, "backward": bwd_rows, "calls": CALLS.n}, indent=1) + "\n")
-        print(f"  wrote {(HERE / 'served_verification.json').name}")
+        print(f"  wrote {AE / 'records' / 'served_verification.json'}")
     finally:
         for p in procs:
             p.terminate()
@@ -267,8 +268,8 @@ def main() -> int:
                 p.wait(timeout=10)
             except Exception:
                 p.kill()
-        for _api in (HERE / "a1_aero" / "tesseract_api.py",
-                     HERE / "s1_structure" / "tesseract_api.py"):
+        for _api in (COMPONENTS / "aero" / "tesseract_api.py",
+                     COMPONENTS / "structure" / "tesseract_api.py"):
             clean_pycache(_api)
     return 0
 

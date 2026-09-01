@@ -27,7 +27,7 @@ fraction and not as an angle.
 Both designs come from the committed record; nothing is re-optimized. Only the operating point
 moves, so every row is the same wing at a different flight condition.
 
-    .venv/bin/python aeroelastic/validity_regime.py
+    .venv/bin/python aeroelastic/studies/validity_regime.py
 """
 from __future__ import annotations
 
@@ -36,7 +36,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+REC = HERE.parent / "records"
+sys.path.insert(0, str(HERE.parent / "core"))
 
 import jax                                                                # noqa: E402
 import jax.numpy as jnp                                                   # noqa: E402
@@ -129,7 +130,7 @@ def show(name, rows, note):
 
 
 def main() -> int:
-    sv = json.loads((HERE / "served_optimize.json").read_text())
+    sv = json.loads((REC / "served_optimize.json").read_text())
     x0 = np.asarray(sv["optimize"]["x"], float)
     # CONTROL, and it is not optional. The committed design was optimized at V = 80, so ||g_c|| is
     # smallest exactly there and both the cosine and the norm ratio are measured on a short vector.
@@ -216,8 +217,8 @@ def main() -> int:
            "note": "committed designs re-trimmed at each speed; nothing re-optimized. The neutral "
                    "design is the control for evaluating at a stationary point, and the segment "
                    "block separates coupling strength from proximity to the coupled optimum."}
-    (HERE / "validity_regime.json").write_text(json.dumps(out, indent=1) + "\n")
-    print(f"\nwrote {HERE / 'validity_regime.json'}")
+    (REC / "validity_regime.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(f"\nwrote {REC / 'validity_regime.json'}")
     return 0
 
 

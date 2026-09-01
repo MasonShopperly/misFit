@@ -53,8 +53,8 @@ moves divergence in the direction the literature requires.
 | coupled adjoint across HTTP vs monolithic gradient | **9.0e-11** relative, worst case |
 | observed contraction factor of the fixed point | **q/q_D**, to four digits |
 
-Record: [`../aeroelastic/served_verification.json`](../aeroelastic/served_verification.json),
-written by [`../aeroelastic/run_served.py`](../aeroelastic/run_served.py).
+Record: [`../aeroelastic/records/served_verification.json`](../aeroelastic/records/served_verification.json),
+written by [`../aeroelastic/verification/run_served.py`](../aeroelastic/verification/run_served.py).
 
 ## Gradient qualification
 
@@ -127,19 +127,19 @@ this report:
 ```bash
 .venv/bin/python scripts/aeroelastic_demo.py           # replay, under a second
 .venv/bin/python scripts/aeroelastic_demo.py --live    # serve, qualify, optimize
-.venv/bin/python aeroelastic/validate.py               # the closed-form checks above
-.venv/bin/python aeroelastic/verify_adjoint.py         # the hand adjoint, three ways
-.venv/bin/python aeroelastic/qualification.py          # the four pairs
-.venv/bin/python aeroelastic/run_served.py             # the served forward and adjoint agreements
-.venv/bin/python aeroelastic/run_served_optimize.py    # the two arms; rewrites served_optimize.json
-.venv/bin/python aeroelastic/make_wing_figure.py       # the 41-point path scan and the figure above
+.venv/bin/python aeroelastic/verification/validate.py               # the closed-form checks above
+.venv/bin/python aeroelastic/verification/verify_adjoint.py         # the hand adjoint, three ways
+.venv/bin/python aeroelastic/studies/qualification.py          # the four pairs
+.venv/bin/python aeroelastic/verification/run_served.py             # the served forward and adjoint agreements
+.venv/bin/python aeroelastic/studies/run_served_optimize.py    # the two arms; rewrites aeroelastic/records/served_optimize.json
+.venv/bin/python scripts/make_wing_figure.py       # the 41-point path scan and the figure above
 ```
 
 Records behind this report:
-[`served_optimize.json`](../aeroelastic/served_optimize.json) (the two arms and the optimization),
-[`validation.json`](../aeroelastic/validation.json) (the closed forms),
-[`served_verification.json`](../aeroelastic/served_verification.json) (the served agreements),
-[`wing_figure.json`](../aeroelastic/wing_figure.json) (the path scan).
+[`served_optimize.json`](../aeroelastic/records/served_optimize.json) (the two arms and the optimization),
+[`validation.json`](../aeroelastic/records/validation.json) (the closed forms),
+[`served_verification.json`](../aeroelastic/records/served_verification.json) (the served agreements),
+[`wing_figure.json`](../aeroelastic/records/wing_figure.json) (the path scan).
 
 ## Evidence
 

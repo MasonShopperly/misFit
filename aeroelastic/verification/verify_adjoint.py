@@ -15,7 +15,7 @@ looking healthy, so it is checked three independent ways before it is used for a
 Then the composition itself: the partitioned fixed point A1 <-> S1 must reproduce the monolithic
 coupled solve, and its convergence factor must be the one theory predicts, q/q_D.
 
-    .venv/bin/python aeroelastic/verify_adjoint.py
+    .venv/bin/python aeroelastic/verification/verify_adjoint.py
 """
 from __future__ import annotations
 
@@ -24,7 +24,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+AE = HERE.parent
+sys.path.insert(0, str(AE / "core"))
 
 import jax                                                                # noqa: E402
 import jax.numpy as jnp                                                   # noqa: E402
@@ -54,8 +55,8 @@ def check(name, got, tol):
 
 
 def main() -> int:
-    S1 = load("s1_api", HERE / "s1_structure" / "tesseract_api.py")
-    A1 = load("a1_api", HERE / "a1_aero" / "tesseract_api.py")
+    S1 = load("s1_api", AE / "components" / "structure" / "tesseract_api.py")
+    A1 = load("a1_api", AE / "components" / "aero" / "tesseract_api.py")
     rng = np.random.default_rng(SEED)
 
     tau = rng.normal(0.0, 400.0, S1.N_AERO)

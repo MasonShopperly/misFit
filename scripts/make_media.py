@@ -37,10 +37,12 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 AE = ROOT / "aeroelastic"
+REC = AE / "records"
 FIG = ROOT / "docs/figures"
-sys.path.insert(0, str(AE))
+sys.path.insert(0, str(AE / "core"))
 
 import matplotlib                                                         # noqa: E402
 matplotlib.use("Agg")
@@ -60,7 +62,7 @@ SAVE = {"facecolor": PAPER, "metadata": {"Date": None}}
 
 
 def served():
-    return json.loads((AE / "served_optimize.json").read_text())
+    return json.loads((REC / "served_optimize.json").read_text())
 
 
 def state(x):
@@ -148,8 +150,8 @@ def desktop_hero(sv, out: Path) -> None:
              transform=ax3.transAxes, fontsize=13.5, color=INK, ha="center", weight="bold")
     # The verdicts are the PLATFORM's, not ours. This panel used to quote our own Taylor orders,
     # which was the weaker instrument.
-    plat = json.loads((AE / "platform_checker_ae.json").read_text())
-    nat = json.loads((AE / "native_composed_check.json").read_text())
+    plat = json.loads((REC / "platform_checker_ae.json").read_text())
+    nat = json.loads((REC / "native_composed_check.json").read_text())
     crossed = [r for k, r in nat.items() if k.endswith("crossed-rigid")]
     cf = sum(sum(r["failures"]) for r in crossed)
     cc = sum(sum(r["checks"]) for r in crossed)
@@ -404,7 +406,7 @@ def validity_regime(sv, out: Path) -> None:
     opposing advice -- and nothing about whether a reader's problem tolerates it.
     """
     del sv
-    rec = json.loads((AE / "validity_regime.json").read_text())
+    rec = json.loads((REC / "validity_regime.json").read_text())
     rows, rows_n = rec["rows"], rec["rows_neutral"]
     seg = rec["segment"]
 

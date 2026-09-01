@@ -25,8 +25,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 AE = ROOT / "aeroelastic"
+REC = AE / "records"
 B, R, N = "\033[1m", "\033[0m", "\033[2m"
 
 
@@ -44,9 +46,9 @@ def replay(served_path: Path | None = None, native_path: Path | None = None) -> 
     section is tagged with where its own numbers came from, individually.
     """
     live = served_path is not None
-    served = json.loads((served_path or AE / "served_optimize.json").read_text())
-    fig = json.loads((AE / "wing_figure.json").read_text())
-    regime = json.loads((AE / "validity_regime.json").read_text())
+    served = json.loads((served_path or REC / "served_optimize.json").read_text())
+    fig = json.loads((REC / "wing_figure.json").read_text())
+    regime = json.loads((REC / "validity_regime.json").read_text())
     tag = f"{N}[replayed from committed evidence]{R}"
     now = f"{N}[recomputed live, just now]{R}" if live else tag
 
@@ -58,14 +60,14 @@ def replay(served_path: Path | None = None, native_path: Path | None = None) -> 
 
     rule("2 · Qualify the pairing — with the platform's own checker  "
          + (now if native_path else tag))
-    plat = json.loads((AE / "platform_checker_ae.json").read_text())
+    plat = json.loads((REC / "platform_checker_ae.json").read_text())
     ps = plat["_summary"]
     print(f"  Component-local first. `tesseract-runtime check-gradients` on each service against")
     print(f"  finite differences of its own apply: {ps['total_failures']} failures / "
           f"{ps['total_checks']:,} checks across both components.")
     print(f"  {B}Both providers are correct. That is the platform's verdict, not ours.{R}")
 
-    native = json.loads((native_path or AE / "native_composed_check.json").read_text())
+    native = json.loads((native_path or REC / "native_composed_check.json").read_text())
     print(f"\n  The assembled objective lives in neither component, so it is exposed as a third")
     print(f"  Tesseract — coupled.C1, which holds no physics and routes every evaluation to the")
     print(f"  other two over HTTP. The SAME platform checker is then pointed at that:")
@@ -311,20 +313,20 @@ def live() -> int:
     with tempfile.TemporaryDirectory() as td:
         nat = Path(td) / "native_composed_check.live.json"
         import os
-        rc = subprocess.call([sys.executable, str(AE / "run_native_composed_check.py")],
+        rc = subprocess.call([sys.executable, str(AE / "verification" / "run_native_composed_check.py")],
                              env=dict(os.environ, MISFIT_NATIVE_OUT=str(nat)))
         if rc != 0 or not nat.is_file():
             print(f"\n{B}LIVE QUALIFICATION FAILED{R} (exit {rc}). Committed evidence untouched.")
             return rc or 1
-        bad = compare(nat, AE / "native_composed_check.json")
+        bad = compare(nat, REC / "native_composed_check.json")
 
         out = Path(td) / "served_optimize.live.json"
-        rc = subprocess.call([sys.executable, str(AE / "run_served_optimize.py"),
+        rc = subprocess.call([sys.executable, str(AE / "studies" / "run_served_optimize.py"),
                               "--out", str(out)])
         if rc != 0 or not out.is_file():
             print(f"\n{B}LIVE RUN FAILED{R} (exit {rc}). The committed evidence is untouched.")
             return rc or 1
-        bad += compare(out, AE / "served_optimize.json")
+        bad += compare(out, REC / "served_optimize.json")
         print()
         replay(out, nat)
     return 1 if bad else 0

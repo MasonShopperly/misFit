@@ -2,9 +2,9 @@
 
 **Verdict: `NATIVE_DISCRIMINATES`.** Run 2026-08-06. The points, the pairings and the invocation
 parameters were frozen before the composed component existed. Record:
-[`../aeroelastic/native_composed_check.json`](../aeroelastic/native_composed_check.json),
+[`../aeroelastic/records/native_composed_check.json`](../aeroelastic/records/native_composed_check.json),
 re-derived line by line by
-[`../scripts/check_native_composed.py`](../scripts/check_native_composed.py).
+[`../aeroelastic/verification/check_native_composed.py`](../aeroelastic/verification/check_native_composed.py).
 
 ## 1. An earlier claim here was wrong
 
@@ -97,7 +97,7 @@ dimension — is the wrong argument here and this project must not make it.
 ## 5. What this does not show
 
 - **Nothing about containers.** `coupled.C1` is exercised through `TESSERACT_API_PATH`, exactly as
-  [`run_platform_checker_ae.py`](../aeroelastic/run_platform_checker_ae.py) exercises A1 and S1. No
+  [`run_platform_checker_ae.py`](../aeroelastic/verification/run_platform_checker_ae.py) exercises A1 and S1. No
   image was built and none was served.
 - **Nothing about the fourth pairing.** `crossed-frozen`, the fourth row of the committed
   qualification table, is defined by `jax.lax.stop_gradient` on the coupled state and has no served

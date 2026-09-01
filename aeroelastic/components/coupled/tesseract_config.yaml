@@ -1,7 +1,7 @@
-# Packaging for `tesseract build aeroelastic/c1_coupled`.
+# Packaging for `tesseract build aeroelastic/components/coupled`.
 # The build context is a copytree of THIS directory. It stays api + config + requirements because
-# there is nothing else to carry: this component holds no physics and no shared model file. That is
-# the point of it -- aero_struct.py is package_data for A1 and S1 and is deliberately absent here.
+# there is nothing else to carry: this component holds no physics at all, and routes every
+# evaluation to A1 and S1 over HTTP.
 name: "coupled-c1"
 version: "0.1.0"
 description: "The assembled aeroelastic objective exposed as one Tesseract. A facade over aero-a1 and struct-s1: it holds no physics, routes every evaluation to those two over HTTP, and exists so the platform's own check-gradients can be asked whether a supplied derivative belongs to the composed objective rather than to one component."

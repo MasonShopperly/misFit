@@ -26,7 +26,7 @@ WHEN A RUN IS VOID (fixed before the first run). A matched pairing that fails me
 the platform: the run is void and says so rather than being read as a result. Zero HTTP calls to
 either component means the facade answered without asking, and the record is invalid.
 
-    .venv/bin/python aeroelastic/run_native_composed_check.py
+    .venv/bin/python aeroelastic/verification/run_native_composed_check.py
 """
 from __future__ import annotations
 
@@ -43,18 +43,19 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROOT))
+AE = HERE.parent
+ROOT = AE.parent
+COMPONENTS = AE / "components"
+REC = AE / "records"
+sys.path.insert(0, str(AE / "core"))
 
 import numpy as np                                                        # noqa: E402
 
 P_AERO, P_STRUCT = 8811, 8812
 AERO_URL, STRUCT_URL = f"http://127.0.0.1:{P_AERO}", f"http://127.0.0.1:{P_STRUCT}"
-VENV_BIN = ROOT / ".venv" / "bin"
-RUNTIME = VENV_BIN / "tesseract-runtime"
-C1 = HERE / "c1_coupled" / "tesseract_api.py"
-RESULTS = HERE / "served"
+RUNTIME = Path(sys.executable).parent / "tesseract-runtime"
+C1 = COMPONENTS / "coupled" / "tesseract_api.py"
+RESULTS = AE / "served"
 
 # --- everything below was frozen before the composed component existed --------------------
 SEED = 20260806
@@ -91,7 +92,7 @@ MAX_FAILURES = 200
 
 def points():
     """The three frozen points. `design` is read from the committed record, not recomputed."""
-    sv = json.loads((HERE / "served_optimize.json").read_text())
+    sv = json.loads((REC / "served_optimize.json").read_text())
     return [("before-a", [0.0, 0.5 * np.deg2rad(-1.15), np.deg2rad(-1.15), 0.0, 0.0, 0.0]),
             ("inside-a", [0.0, 0.5 * np.deg2rad(-5.16), np.deg2rad(-5.16), -0.5, -0.5, -0.5]),
             ("design", list(np.asarray(sv["optimize"]["x"], float)))]
@@ -126,8 +127,11 @@ def wait_healthy(url: str, timeout: float = 240.0):
 
 
 def clean_pycache():
-    for d in ("a1_aero", "s1_structure", "c1_coupled"):
-        shutil.rmtree(HERE / d / "__pycache__", ignore_errors=True)
+    for d in ("aero", "structure", "coupled"):
+        cache = COMPONENTS / d / "__pycache__"
+        if not (COMPONENTS / d).is_dir():                 # a renamed component would make
+            raise RuntimeError(f"no such component: {d}")  # ignore_errors hide this silently
+        shutil.rmtree(cache, ignore_errors=True)
 
 
 def expected_coverage():
@@ -158,7 +162,7 @@ def run_check(label, x, pairing, cdi_ref, mass_ref):
     text = ANSI.sub("", r.stdout + r.stderr)
     verdicts = dict(RESULT_RE.findall(text))
     counts = COUNT_RE.findall(text)
-    # Sum the per-import instances; see the note in c1_coupled/tesseract_api.py.
+    # Sum the per-import instances; see the note in components/coupled/tesseract_api.py.
     raw = json.loads(counts_path.read_text()) if counts_path.is_file() else {}
     calls: dict[str, int] = {}
     for inst in raw.values():
@@ -185,8 +189,8 @@ def main() -> int:
     clean_pycache()
     procs, out, problems = [], {}, []
     try:
-        procs.append(start_server(HERE / "a1_aero" / "tesseract_api.py", P_AERO))
-        procs.append(start_server(HERE / "s1_structure" / "tesseract_api.py", P_STRUCT))
+        procs.append(start_server(COMPONENTS / "aero" / "tesseract_api.py", P_AERO))
+        procs.append(start_server(COMPONENTS / "structure" / "tesseract_api.py", P_STRUCT))
         wait_healthy(AERO_URL)
         wait_healthy(STRUCT_URL)
 
@@ -194,7 +198,7 @@ def main() -> int:
         # monolithic values every committed result used. If these disagreed, C1 would be scoring a
         # different objective and every comparison below would be meaningless.
         os.environ.update(MISFIT_AERO_URL=AERO_URL, MISFIT_STRUCT_URL=STRUCT_URL)
-        sys.path.insert(0, str(HERE / "c1_coupled"))
+        sys.path.insert(0, str(COMPONENTS / "coupled"))
         import tesseract_api as C                                          # noqa: E402
         st = C.trimmed(np.zeros(3), np.zeros(3), V, CL_TARGET, C.coupled_forward)
         cdi_ref, mass_ref = st["cdi"], st["mass"]
@@ -347,7 +351,7 @@ def main() -> int:
     }
     # The live demo path runs this and must leave the working tree clean, so it redirects the
     # record to scratch and field-compares it against the committed one instead of overwriting.
-    dest = Path(os.environ.get("MISFIT_NATIVE_OUT", HERE / "native_composed_check.json"))
+    dest = Path(os.environ.get("MISFIT_NATIVE_OUT", REC / "native_composed_check.json"))
     dest.write_text(json.dumps(out, indent=1) + "\n")
 
     print(f"\n  verdict: {verdict}")

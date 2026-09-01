@@ -291,12 +291,12 @@ Python 3.11 on CPU, no Docker and no GPU. The direct Python dependencies are pin
 uv venv .venv --python 3.11 && uv pip install --python .venv/bin/python -r requirements.txt
 
 .venv/bin/python scripts/aeroelastic_demo.py                 # replay the committed run
-.venv/bin/python aeroelastic/validity_map.py                 # §4.1, the 289-design sweep
-.venv/bin/python aeroelastic/validity_regime.py              # §4.1, the two controls
-.venv/bin/python aeroelastic/qualification.py                # §4.2, the four indicators
-.venv/bin/python aeroelastic/validate.py                     # §1, closed-form checks
-.venv/bin/python aeroelastic/verify_adjoint.py               # §2, the hand adjoint
-.venv/bin/python aeroelastic/run_native_composed_check.py    # §6, coupled.C1
+.venv/bin/python aeroelastic/studies/validity_map.py                 # §4.1, the 289-design sweep
+.venv/bin/python aeroelastic/studies/validity_regime.py              # §4.1, the two controls
+.venv/bin/python aeroelastic/studies/qualification.py                # §4.2, the four indicators
+.venv/bin/python aeroelastic/verification/validate.py                     # §1, closed-form checks
+.venv/bin/python aeroelastic/verification/verify_adjoint.py               # §2, the hand adjoint
+.venv/bin/python aeroelastic/verification/run_native_composed_check.py    # §6, coupled.C1
 .venv/bin/python scripts/aeroelastic_demo.py --live          # serve, qualify, optimize
 ```
 

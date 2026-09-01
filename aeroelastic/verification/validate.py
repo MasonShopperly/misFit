@@ -4,14 +4,16 @@
 
 Every target here is analytic, so a disagreement is the code's fault rather than the model's.
 
-    .venv/bin/python aeroelastic/validate.py
+    .venv/bin/python aeroelastic/verification/validate.py
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+AE = HERE.parent
+sys.path.insert(0, str(AE / "core"))
 
 import jax.numpy as jnp                                                   # noqa: E402
 import numpy as np                                                        # noqa: E402
@@ -183,7 +185,7 @@ def main() -> int:
               f"CL={float(cl):.8f}  CDi={float(cdi):.8f}")
 
     import json
-    (Path(__file__).resolve().parent / "validation.json").write_text(json.dumps({
+    (AE / "records" / "validation.json").write_text(json.dumps({
         "elliptic_cl": ELLIPTIC["cl"], "elliptic_cl_rel": ELLIPTIC["cl_rel"],
         "elliptic_cdi_rel": ELLIPTIC["cdi_rel"],
         "rect_delta": {str(ar): d for ar, d in RECT_DELTA},

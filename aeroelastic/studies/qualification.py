@@ -5,7 +5,7 @@
 Points and thresholds were frozen BEFORE this ran; they are tabulated in
 results/aeroelastic_qualification.md.
 
-Part 1 drives `scripts/misfit_check.run_check` -- the SHIPPED check, not a reimplementation -- over
+Part 1 drives `verification/legacy_taylor_check.run_check` -- the SHIPPED check, not a reimplementation -- over
 four pairs at six predeclared design points. What differs from the CLI is the transport: the
 aeroelastic objective is not yet a served Tesseract, so the check is given callables rather than
 URLs. The criterion, the sweep and the verdict logic are the shipped ones.
@@ -14,7 +14,7 @@ Part 2 scores four predeclared physics comparators against the committed validit
 If one of them discriminates as well as the checker for less, misFit's role narrows and that is
 reported at equal prominence.
 
-    .venv/bin/python aeroelastic/qualification.py
+    .venv/bin/python aeroelastic/studies/qualification.py
 """
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(HERE.parent / "core"))
+sys.path.insert(0, str(HERE.parent / "verification"))
+REC = HERE.parent / "records"
 
 import jax                                                                # noqa: E402
 import jax.numpy as jnp                                                   # noqa: E402
@@ -34,7 +34,7 @@ import numpy as np                                                        # noqa
 import aero_struct as A                                                   # noqa: E402
 from aero_struct import RHO, Wing                                         # noqa: E402
 from model import CL_TARGET, V, W_MASS, _terms, refs                      # noqa: E402
-from scripts.misfit_check import run_check                                # noqa: E402
+from legacy_taylor_check import run_check                                 # noqa: E402
 
 W = Wing()
 SEED = 20260806
@@ -143,7 +143,7 @@ def comparators(x, cdi_ref, mass_ref):
 
 def part2():
     print("\nPART 2 -- physics comparators against the committed validity map's firing set")
-    vm = json.loads((HERE / "validity_map.json").read_text())
+    vm = json.loads((REC / "validity_map.json").read_text())
     tips, stiffs, grid = vm["tips_rad"], vm["stiffs_log"], vm["r_hat"]
     eta = vm["eta_1"]
     truth, metrics = [], {k: [] for k in THRESH}
@@ -183,10 +183,10 @@ def main() -> int:
     cdi_ref, mass_ref = refs()
     p1 = part1(cdi_ref, mass_ref)
     p2, metrics, truth = part2()
-    (HERE / "qualification.json").write_text(json.dumps(
+    (REC / "qualification.json").write_text(json.dumps(
         {"part1_checker": p1, "part2_comparators": p2,
          "comparator_values": metrics, "truth": truth}, indent=1) + "\n")
-    print("\nwrote qualification.json")
+    print(f"\nwrote {REC / 'qualification.json'}")
     return 0
 
 
